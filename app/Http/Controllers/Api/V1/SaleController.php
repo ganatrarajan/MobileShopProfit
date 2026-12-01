@@ -36,7 +36,7 @@ class SaleController extends Controller
         }
 
         $query = Sale::forShop($user->shop_id)
-            ->with(['customer', 'device', 'items.inventoryItem', 'payments', 'warranty']);
+            ->with(['customer', 'device', 'items.inventoryItem', 'payments', 'creator.staff', 'warranty']);
 
         // Search by invoice_number, customer_name, customer_mobile, customer model, or item details
         if ($request->filled('search')) {
@@ -480,7 +480,7 @@ class SaleController extends Controller
     {
         $user = $request->user();
         $sale = Sale::forShop($user->shop_id)
-            ->with(['customer', 'device', 'items', 'payments.creator', 'creator', 'warranty'])
+            ->with(['customer', 'device', 'items', 'payments.creator', 'creator.staff', 'warranty'])
             ->find($id);
 
         if (!$sale) {

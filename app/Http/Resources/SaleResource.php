@@ -42,6 +42,8 @@ class SaleResource extends JsonResource
             'notes' => $this->notes,
             'created_by' => $this->created_by,
             'creator_name' => $this->creator?->name,
+            'creator_role' => $this->creator ? ($this->creator->role === 'staff' ? 'staff' : 'admin') : null,
+            'creator_signature_url' => ($this->creator && $this->creator->role === 'staff') ? $this->creator->staff?->signature_url : null,
             'customer' => $this->whenLoaded('customer', function () {
                 return new CustomerResource($this->customer);
             }),

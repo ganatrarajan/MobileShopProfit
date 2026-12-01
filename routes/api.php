@@ -275,6 +275,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/shop/signature', [ShopController::class, 'uploadSignature']);
 
         // Customers Module
+        Route::get('/customers/sample-import', [CustomerController::class, 'sampleImport']);
+        Route::post('/customers/import-preview', [CustomerController::class, 'importPreview']);
+        Route::post('/customers/import', [CustomerController::class, 'import']);
         Route::apiResource('customers', CustomerController::class);
 
         // Customer Devices Module
@@ -341,6 +344,8 @@ Route::prefix('v1')->group(function () {
 
         // Staff Module
         Route::post('/staff/{id}/toggle-status', [StaffController::class, 'toggleStatus']);
+        Route::post('/staff/{id}/signature', [StaffController::class, 'uploadSignature']);
+        Route::delete('/staff/{id}/signature', [StaffController::class, 'removeSignature']);
         Route::apiResource('staff', StaffController::class);
 
         // Reports Module
