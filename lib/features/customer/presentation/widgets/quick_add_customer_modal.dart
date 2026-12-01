@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_feedback.dart';
+import '../../../../core/utils/contact_picker_helper.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../../../core/widgets/digital_signature_pad_dialog.dart';
@@ -44,6 +45,20 @@ class _QuickAddCustomerModalState extends State<QuickAddCustomerModal> {
     _emailController.dispose();
     _addressController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFromContacts() async {
+    final picked = await ContactPickerHelper.pickCustomerContact(context);
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      if (picked.name.isNotEmpty) {
+        _nameController.text = picked.name;
+      }
+      if (picked.mobile.isNotEmpty) {
+        _mobileController.text = picked.mobile;
+      }
+    });
   }
 
   Future<void> _pickSignature() async {
@@ -180,6 +195,24 @@ class _QuickAddCustomerModalState extends State<QuickAddCustomerModal> {
               ],
             ),
             const Divider(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _pickFromContacts,
+                icon: const Icon(Icons.contacts_rounded, size: 18),
+                label: const Text(
+                  'Pick Name & Number from Phone Contacts',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary.withOpacity(0.45)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
             if (_errorMessage != null && _errorMessage!.isNotEmpty) ...[
               Container(
                 width: double.infinity,

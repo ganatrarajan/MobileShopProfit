@@ -27,10 +27,21 @@ class _DeviceSearchScreenState extends State<DeviceSearchScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  bool _hasParsedArgs = false;
+
   @override
-  void initState() {
-    super.initState();
-    _performSearch('', isInitial: true);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasParsedArgs) {
+      _hasParsedArgs = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      String initialQuery = '';
+      if (args is Map && args.containsKey('search') && args['search'] != null) {
+        initialQuery = args['search'].toString();
+        _searchController.text = initialQuery;
+      }
+      _performSearch(initialQuery, isInitial: initialQuery.isEmpty);
+    }
   }
 
   void _onSearchChanged(String query) {

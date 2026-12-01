@@ -4,6 +4,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/contact_picker_helper.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
@@ -45,6 +46,20 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         curve: Curves.easeInOut,
       );
     }
+  }
+
+  Future<void> _pickFromContacts() async {
+    final picked = await ContactPickerHelper.pickCustomerContact(context);
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      if (picked.name.isNotEmpty) {
+        _nameController.text = picked.name;
+      }
+      if (picked.mobile.isNotEmpty) {
+        _mobileController.text = picked.mobile;
+      }
+    });
   }
 
   Future<void> _pickSignature() async {
@@ -206,7 +221,24 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Required Details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Required Details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                          OutlinedButton.icon(
+                            onPressed: _pickFromContacts,
+                            icon: const Icon(Icons.contacts_rounded, size: 16),
+                            label: const Text('From Contacts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: BorderSide(color: AppColors.primary.withOpacity(0.4)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 14),
                       CustomTextField(
                         label: 'Customer Full Name',

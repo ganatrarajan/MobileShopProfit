@@ -363,4 +363,18 @@ class StaffRepository {
       errors: response.errors,
     );
   }
+
+  /// Upload or update a staff member's signature image
+  Future<ApiResponse<dynamic>> uploadStaffSignature(int id, String filePath) async {
+    return await _apiClient.postMultipart(
+      '${ApiEndpoints.staff}/$id/signature',
+      filePath: filePath,
+      fileFieldName: 'signature',
+    );
+  }
+
+  /// Remove a staff member's signature
+  Future<ApiResponse<dynamic>> removeStaffSignature(int id) async {
+    return await _apiClient.delete('${ApiEndpoints.staff}/$id/signature');
+  }
 }

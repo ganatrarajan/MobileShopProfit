@@ -171,6 +171,8 @@ class Repair {
   final String? internalNotes;
   final int? createdBy;
   final String? creatorName;
+  final String? creatorRole;
+  final String? creatorSignatureUrl;
   final Customer? customer;
   final Device? device;
   final List<RepairPart> parts;
@@ -215,6 +217,8 @@ class Repair {
     this.internalNotes,
     this.createdBy,
     this.creatorName,
+    this.creatorRole,
+    this.creatorSignatureUrl,
     this.customer,
     this.device,
     this.parts = const [],
@@ -318,6 +322,8 @@ class Repair {
       internalNotes: json['internal_notes']?.toString(),
       createdBy: _parseNullableInt(json['created_by']),
       creatorName: json['creator_name']?.toString(),
+      creatorRole: json['creator_role']?.toString(),
+      creatorSignatureUrl: json['creator_signature_url']?.toString(),
       customer: json['customer'] != null && json['customer'] is Map<String, dynamic>
           ? Customer.fromJson(json['customer'])
           : null,
@@ -370,6 +376,8 @@ class Repair {
       'internal_notes': internalNotes,
       'created_by': createdBy,
       'creator_name': creatorName,
+      'creator_role': creatorRole,
+      'creator_signature_url': creatorSignatureUrl,
       'customer': customer?.toJson(),
       'device': device?.toJson(),
       'parts': parts.map((p) => p.toJson()).toList(),
@@ -414,6 +422,8 @@ class Repair {
     String? internalNotes,
     int? createdBy,
     String? creatorName,
+    String? creatorRole,
+    String? creatorSignatureUrl,
     Customer? customer,
     Device? device,
     List<RepairPart>? parts,
@@ -458,6 +468,8 @@ class Repair {
       internalNotes: internalNotes ?? this.internalNotes,
       createdBy: createdBy ?? this.createdBy,
       creatorName: creatorName ?? this.creatorName,
+      creatorRole: creatorRole ?? this.creatorRole,
+      creatorSignatureUrl: creatorSignatureUrl ?? this.creatorSignatureUrl,
       customer: customer ?? this.customer,
       device: device ?? this.device,
       parts: parts ?? this.parts,

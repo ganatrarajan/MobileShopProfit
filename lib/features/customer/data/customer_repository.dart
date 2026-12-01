@@ -98,6 +98,22 @@ class CustomerRepository {
     return response;
   }
 
+  Future<Set<String>> previewImportMobiles(List<String> mobiles) async {
+    try {
+      final response = await _apiClient.post(
+        '${ApiEndpoints.customers}/import-preview',
+        body: {'mobiles': mobiles},
+      );
+      if (response.success && response.data is Map) {
+        final list = response.data['existing_mobiles'];
+        if (list is List) {
+          return list.map((e) => e.toString()).toSet();
+        }
+      }
+    } catch (_) {}
+    return <String>{};
+  }
+
   Future<ApiResponse<dynamic>> importCustomersFile(String filePath) async {
     return await _apiClient.postMultipart(
       '${ApiEndpoints.customers}/import',

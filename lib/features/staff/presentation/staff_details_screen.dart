@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +6,7 @@ import '../../../core/storage/auth_storage.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/widgets/custom_card.dart';
+import '../../../core/widgets/digital_signature_pad_dialog.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../data/staff_repository.dart';
 import '../models/staff.dart';
@@ -23,6 +25,7 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
   late Staff _staff;
   final _staffRepo = StaffRepository();
   bool _isLoading = false;
+  bool _isUpdatingSignature = false;
   bool _showPassword = false;
 
   @override
@@ -114,6 +117,86 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
           );
         }
       }
+    }
+  }
+
+  Future<void> _editSignature() async {
+    final hasExisting = _staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty;
+    await SignaturePickerHelper.showOptions(
+      context: context,
+      title: '${_staff.name} Signature',
+      hasExistingSignature: hasExisting,
+      onSignaturePicked: (File file) async {
+        if (!mounted) return;
+        setState(() => _isUpdatingSignature = true);
+        final res = await _staffRepo.uploadStaffSignature(_staff.id, file.path);
+        if (!mounted) return;
+        setState(() => _isUpdatingSignature = false);
+        if (res.success) {
+          AppFeedback.showSuccess(
+            context,
+            title: 'Signature Updated',
+            message: 'Staff signature updated successfully.',
+          );
+          _refreshDetails();
+        } else {
+          AppFeedback.showError(
+            context,
+            title: 'Upload Failed',
+            error: res.message.isNotEmpty ? res.message : 'Failed to update signature.',
+          );
+        }
+      },
+      onSignatureCleared: () {
+        _removeSignature();
+      },
+    );
+  }
+
+  Future<void> _removeSignature() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Remove Signature?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        content: Text(
+          'Remove ${_staff.name}\'s signature? Future PDFs created by ${_staff.name} will use the Shop default signature.',
+          style: const TextStyle(fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isUpdatingSignature = true);
+    final res = await _staffRepo.removeStaffSignature(_staff.id);
+    if (!mounted) return;
+    setState(() => _isUpdatingSignature = false);
+
+    if (res.success) {
+      AppFeedback.showSuccess(
+        context,
+        title: 'Signature Removed',
+        message: 'Staff signature removed. Shop default signature will be used.',
+      );
+      _refreshDetails();
+    } else {
+      AppFeedback.showError(
+        context,
+        title: 'Remove Failed',
+        error: res.message.isNotEmpty ? res.message : 'Failed to remove signature.',
+      );
     }
   }
 
@@ -542,6 +625,131 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
                           _buildInfoRow('Address', _staff.address!, Icons.location_on_outlined),
                         if (_staff.notes != null && _staff.notes!.isNotEmpty)
                           _buildInfoRow('Notes', _staff.notes!, Icons.notes_outlined),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Staff Authorised Signature Card
+                  CustomCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0EA5E9).withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Icon(Icons.draw_rounded, color: Color(0xFF0EA5E9), size: 20),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Flexible(
+                                    child: Text(
+                                      'Signature',
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_isUpdatingSignature)
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            else
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: _editSignature,
+                                    icon: Icon(
+                                      (_staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty)
+                                          ? Icons.edit_outlined
+                                          : Icons.add_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      (_staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty) ? 'Edit' : 'Add',
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                  ),
+                                  if (_staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    TextButton.icon(
+                                      onPressed: _removeSignature,
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.error),
+                                      label: const Text(
+                                        'Remove',
+                                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.error),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          height: 105,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: (_staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty)
+                                  ? const Color(0xFF0EA5E9).withOpacity(0.5)
+                                  : Colors.grey.shade300,
+                            ),
+                          ),
+                          child: (_staff.signatureUrl != null && _staff.signatureUrl!.isNotEmpty)
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Image.network(
+                                      _staff.signatureUrl!,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Center(
+                                        child: Text(
+                                          'Unable to load signature image',
+                                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 16),
+                                    child: Text(
+                                      'No staff signature set.\nShop default signature will be used in PDFs.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                    ),
+                                  ),
+                                ),
+                        ),
                       ],
                     ),
                   ),

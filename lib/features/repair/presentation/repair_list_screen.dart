@@ -104,11 +104,18 @@ class RepairListScreenState extends State<RepairListScreen> {
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args != null) {
         if (args is Map) {
+          if (args.containsKey('search') && args['search'] != null) {
+            _searchController.text = args['search'].toString();
+            _datePreset = 'all_time';
+          }
           if (args.containsKey('period')) {
             _datePreset = args['period'].toString();
           }
           if (args.containsKey('customRange') && args['customRange'] is DateTimeRange) {
             _customDateRange = args['customRange'] as DateTimeRange;
+          }
+          if (args.containsKey('search') && args['search'] != null) {
+            _searchController.text = args['search'].toString();
           }
         } else {
           final strArgs = args.toString().toLowerCase();
@@ -913,6 +920,36 @@ class RepairListScreenState extends State<RepairListScreen> {
                                         ),
                                       ],
                                       const SizedBox(height: 6),
+                                      if (repair.creatorName != null && repair.creatorName!.isNotEmpty || repair.creatorRole != null) ...[
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              repair.creatorRole == 'staff' ? Icons.badge_outlined : Icons.admin_panel_settings_outlined,
+                                              size: 13,
+                                              color: repair.creatorRole == 'staff' ? Colors.indigo.shade600 : Colors.teal.shade700,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                              decoration: BoxDecoration(
+                                                color: repair.creatorRole == 'staff' ? Colors.indigo.shade50 : Colors.teal.shade50,
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                repair.creatorRole == 'staff'
+                                                    ? 'Created by: ${repair.creatorName ?? 'Staff'}'
+                                                    : 'Created by: Admin',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: repair.creatorRole == 'staff' ? Colors.indigo.shade800 : Colors.teal.shade800,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                      ],
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                         decoration: BoxDecoration(

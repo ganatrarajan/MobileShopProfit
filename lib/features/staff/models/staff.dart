@@ -10,6 +10,8 @@ class Staff {
   final String? joiningDate;
   final String? address;
   final String? notes;
+  final String? signaturePath;
+  final String? signatureUrl;
   final bool isActive;
   final String? loginPassword;
   final Map<String, bool> permissions;
@@ -28,6 +30,8 @@ class Staff {
     this.joiningDate,
     this.address,
     this.notes,
+    this.signaturePath,
+    this.signatureUrl,
     required this.isActive,
     this.loginPassword,
     this.permissions = const {},
@@ -73,6 +77,8 @@ class Staff {
       joiningDate: json['joining_date']?.toString(),
       address: json['address']?.toString(),
       notes: json['notes']?.toString(),
+      signaturePath: json['signature_path']?.toString(),
+      signatureUrl: json['signature_url']?.toString(),
       isActive: json['is_active'] == true || json['is_active'] == 1,
       loginPassword: json['login_password']?.toString(),
       permissions: parsedPermissions,

@@ -255,6 +255,8 @@ class Sale {
   final String? notes;
   final int? createdBy;
   final String? creatorName;
+  final String? creatorRole;
+  final String? creatorSignatureUrl;
   final Customer? customer;
   final Device? device;
   final List<SaleItem> items;
@@ -332,6 +334,8 @@ class Sale {
     this.notes,
     this.createdBy,
     this.creatorName,
+    this.creatorRole,
+    this.creatorSignatureUrl,
     this.customer,
     this.device,
     this.items = const [],
@@ -369,6 +373,8 @@ class Sale {
     String? notes,
     int? createdBy,
     String? creatorName,
+    String? creatorRole,
+    String? creatorSignatureUrl,
     Customer? customer,
     Device? device,
     List<SaleItem>? items,
@@ -405,6 +411,8 @@ class Sale {
       notes: notes ?? this.notes,
       createdBy: createdBy ?? this.createdBy,
       creatorName: creatorName ?? this.creatorName,
+      creatorRole: creatorRole ?? this.creatorRole,
+      creatorSignatureUrl: creatorSignatureUrl ?? this.creatorSignatureUrl,
       customer: customer ?? this.customer,
       device: device ?? this.device,
       items: items ?? this.items,
@@ -444,6 +452,8 @@ class Sale {
       notes: json['notes']?.toString(),
       createdBy: _parseNullableInt(json['created_by']),
       creatorName: json['creator_name']?.toString(),
+      creatorRole: json['creator_role']?.toString(),
+      creatorSignatureUrl: json['creator_signature_url']?.toString(),
       customer: json['customer'] != null && json['customer'] is Map<String, dynamic>
           ? Customer.fromJson(json['customer'])
           : null,
@@ -490,6 +500,8 @@ class Sale {
       'notes': notes,
       'created_by': createdBy,
       'creator_name': creatorName,
+      'creator_role': creatorRole,
+      'creator_signature_url': creatorSignatureUrl,
       'customer': customer?.toJson(),
       'device': device?.toJson(),
       'items': items.map((i) => i.toJson()).toList(),

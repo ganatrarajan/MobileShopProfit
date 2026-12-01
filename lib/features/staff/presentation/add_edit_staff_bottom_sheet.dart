@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/storage/auth_storage.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/widgets/digital_signature_pad_dialog.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../../subscription/presentation/subscription_screen.dart';
 import '../data/staff_repository.dart';
@@ -48,6 +50,9 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
   bool _isLoading = false;
   String? _errorMessage;
   bool _showAdditionalFields = false;
+  File? _newSignatureFile;
+  String? _existingSignatureUrl;
+  bool _removeExistingSignature = false;
 
   final List<Map<String, dynamic>> _rolePresets = [
     {
@@ -112,6 +117,7 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
 
     if (s != null) {
       _isActive = s.isActive;
+      _existingSignatureUrl = s.signatureUrl;
     } else {
       _isActive = !widget.isLimitReached;
     }
@@ -243,6 +249,12 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
 
       if (mounted) {
         if (res.success) {
+          if (_newSignatureFile != null) {
+            await _staffRepo.uploadStaffSignature(widget.staff!.id, _newSignatureFile!.path);
+          } else if (_removeExistingSignature) {
+            await _staffRepo.removeStaffSignature(widget.staff!.id);
+          }
+          if (!mounted) return;
           setState(() => _isLoading = false);
           Navigator.pop(context, true);
         } else {
@@ -271,6 +283,10 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
 
       if (mounted) {
         if (res.success && res.data != null) {
+          if (_newSignatureFile != null) {
+            await _staffRepo.uploadStaffSignature(res.data!.id, _newSignatureFile!.path);
+          }
+          if (!mounted) return;
           setState(() => _isLoading = false);
           Navigator.pop(context, true);
         } else {
@@ -284,6 +300,33 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
         }
       }
     }
+  }
+
+  Future<void> _pickStaffSignature() async {
+    final hasExisting = _newSignatureFile != null ||
+        (!_removeExistingSignature && _existingSignatureUrl != null && _existingSignatureUrl!.isNotEmpty);
+
+    await SignaturePickerHelper.showOptions(
+      context: context,
+      title: 'Staff Authorised Signature',
+      hasExistingSignature: hasExisting,
+      onSignaturePicked: (File file) {
+        if (mounted) {
+          setState(() {
+            _newSignatureFile = file;
+            _removeExistingSignature = false;
+          });
+        }
+      },
+      onSignatureCleared: () {
+        if (mounted) {
+          setState(() {
+            _newSignatureFile = null;
+            _removeExistingSignature = true;
+          });
+        }
+      },
+    );
   }
 
   @override
@@ -704,6 +747,82 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
                                 ),
                               ),
                             ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 3b. STAFF SIGNATURE (OPTIONAL)
+                      _buildSectionCard(
+                        isDark: isDark,
+                        icon: Icons.draw_rounded,
+                        iconColor: const Color(0xFF0EA5E9),
+                        title: 'Staff Signature (Optional)',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'If set, this signature will appear on Repair & Sale PDFs created by this staff member (otherwise Shop default signature is used).',
+                              style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                            ),
+                            const SizedBox(height: 10),
+                            InkWell(
+                              onTap: _pickStaffSignature,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                width: double.infinity,
+                                height: 92,
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: (_newSignatureFile != null ||
+                                            (!_removeExistingSignature &&
+                                                _existingSignatureUrl != null &&
+                                                _existingSignatureUrl!.isNotEmpty))
+                                        ? const Color(0xFF0EA5E9)
+                                        : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
+                                  ),
+                                ),
+                                child: _newSignatureFile != null
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(11),
+                                        child: Image.file(_newSignatureFile!, fit: BoxFit.contain),
+                                      )
+                                    : (!_removeExistingSignature &&
+                                            _existingSignatureUrl != null &&
+                                            _existingSignatureUrl!.isNotEmpty)
+                                        ? ClipRRect(
+                                            borderRadius: BorderRadius.circular(11),
+                                            child: Image.network(
+                                              _existingSignatureUrl!,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, __, ___) => const Center(
+                                                child: Text('Tap to update signature', style: TextStyle(fontSize: 12)),
+                                              ),
+                                            ),
+                                          )
+                                        : Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.draw_outlined,
+                                                size: 26,
+                                                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Tap to Draw or Upload Signature',
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                              ),
+                            ),
                           ],
                         ),
                       ),

@@ -33,6 +33,8 @@ import '../../referral/data/referral_repository.dart';
 import '../../referral/presentation/refer_and_earn_screen.dart';
 import '../../repair/data/repair_repository.dart';
 import '../../repair/models/repair.dart';
+import '../../sales/data/sale_repository.dart';
+import '../../sales/models/sale.dart';
 import '../../purchase/data/purchase_repository.dart';
 import '../../../core/services/fcm_service.dart';
 import '../../shop/presentation/digital_visiting_card_screen.dart';
@@ -92,16 +94,19 @@ class DashboardScreenState extends State<DashboardScreen> {
   Timer? _topSearchDebounce;
   bool _isSearchingDirectly = false;
   bool _isSearchLoading = false;
-  String _searchFilterTab = 'all'; // 'all', 'devices', 'customers', 'repairs'
+  String _searchFilterTab = 'all'; // 'all', 'repairs', 'sales', 'customers', 'devices'
 
   List<Device> _searchedDevices = [];
   List<Customer> _searchedCustomers = [];
+  int _searchedCustomersTotal = 0;
   List<Repair> _searchedRepairs = [];
+  List<Sale> _searchedSales = [];
   String? _searchError;
 
   final DeviceRepository _deviceRepo = DeviceRepository();
   final CustomerRepository _customerRepo = CustomerRepository();
   final RepairRepository _repairRepo = RepairRepository();
+  final SaleRepository _saleRepo = SaleRepository();
 
   @override
   void initState() {
@@ -136,7 +141,9 @@ class DashboardScreenState extends State<DashboardScreen> {
         _isSearchLoading = false;
         _searchedDevices = [];
         _searchedCustomers = [];
+        _searchedCustomersTotal = 0;
         _searchedRepairs = [];
+        _searchedSales = [];
         _searchError = null;
       });
       return;
@@ -153,6 +160,11 @@ class DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
+  int _dateSortKey(String? rawDate) {
+    if (rawDate == null || rawDate.trim().isEmpty) return 0;
+    return DateTime.tryParse(rawDate.trim())?.millisecondsSinceEpoch ?? 0;
+  }
+
   Future<void> _performTopSearch(String query) async {
     if (query.isEmpty) return;
     setState(() {
@@ -162,21 +174,51 @@ class DashboardScreenState extends State<DashboardScreen> {
 
     try {
       final results = await Future.wait([
-        _deviceRepo.searchDevices(search: query),
-        _customerRepo.getCustomers(search: query),
         _repairRepo.getRepairs(search: query),
+        _saleRepo.getSales(search: query),
+        _customerRepo.getCustomersPaged(search: query, perPage: 20),
+        _deviceRepo.searchDevices(search: query),
       ]);
 
       if (!mounted) return;
 
-      final deviceRes = results[0] as ApiResponse<List<Device>>;
-      final customerRes = results[1] as ApiResponse<List<Customer>>;
-      final repairRes = results[2] as ApiResponse<List<Repair>>;
+      final repairRes = results[0] as ApiResponse<List<Repair>>;
+      final saleRes = results[1] as ApiResponse<List<Sale>>;
+      final customerRes = results[2] as ApiResponse<CustomerListResult>;
+      final deviceRes = results[3] as ApiResponse<List<Device>>;
+
+      final repairs = List<Repair>.from(repairRes.data ?? []);
+      repairs.sort((a, b) {
+        final cmp = _dateSortKey(b.dateReceived.isNotEmpty ? b.dateReceived : b.createdAt)
+            .compareTo(_dateSortKey(a.dateReceived.isNotEmpty ? a.dateReceived : a.createdAt));
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
+
+      final sales = List<Sale>.from(saleRes.data ?? []);
+      sales.sort((a, b) {
+        final cmp = _dateSortKey(b.saleDate.isNotEmpty ? b.saleDate : b.createdAt)
+            .compareTo(_dateSortKey(a.saleDate.isNotEmpty ? a.saleDate : a.createdAt));
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
+
+      final customers = List<Customer>.from(customerRes.data?.customers ?? []);
+      customers.sort((a, b) {
+        final cmp = _dateSortKey(b.createdAt).compareTo(_dateSortKey(a.createdAt));
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
+
+      final devices = List<Device>.from(deviceRes.data ?? []);
+      devices.sort((a, b) {
+        final cmp = _dateSortKey(b.createdAt).compareTo(_dateSortKey(a.createdAt));
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
 
       setState(() {
-        _searchedDevices = deviceRes.data ?? [];
-        _searchedCustomers = customerRes.data ?? [];
-        _searchedRepairs = repairRes.data ?? [];
+        _searchedRepairs = repairs;
+        _searchedSales = sales;
+        _searchedCustomers = customers;
+        _searchedCustomersTotal = customerRes.data?.total ?? customers.length;
+        _searchedDevices = devices;
         _isSearchLoading = false;
       });
     } catch (e) {
@@ -197,7 +239,9 @@ class DashboardScreenState extends State<DashboardScreen> {
       _isSearchLoading = false;
       _searchedDevices = [];
       _searchedCustomers = [];
+      _searchedCustomersTotal = 0;
       _searchedRepairs = [];
+      _searchedSales = [];
       _searchError = null;
     });
     FocusScope.of(context).unfocus();
@@ -1300,20 +1344,22 @@ class DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
 
-          // 2. Category Filter Tabs (only when actively searching)
+          // 2. Category Filter Tabs (Priority: Repairs & Sales first)
           if (_isSearchingDirectly) ...[
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildSearchFilterTabChip('all', 'All (${_searchedDevices.length + _searchedCustomers.length + _searchedRepairs.length})'),
-                  const SizedBox(width: 6),
-                  _buildSearchFilterTabChip('devices', '📱 Devices (${_searchedDevices.length})'),
-                  const SizedBox(width: 6),
-                  _buildSearchFilterTabChip('customers', '👤 Customers (${_searchedCustomers.length})'),
+                  _buildSearchFilterTabChip('all', 'All (${_searchedRepairs.length + _searchedSales.length + _searchedCustomersTotal + _searchedDevices.length})'),
                   const SizedBox(width: 6),
                   _buildSearchFilterTabChip('repairs', '🔧 Repairs (${_searchedRepairs.length})'),
+                  const SizedBox(width: 6),
+                  _buildSearchFilterTabChip('sales', '🛍️ Sales (${_searchedSales.length})'),
+                  const SizedBox(width: 6),
+                  _buildSearchFilterTabChip('customers', '👤 Customers ($_searchedCustomersTotal)'),
+                  const SizedBox(width: 6),
+                  _buildSearchFilterTabChip('devices', '📱 Devices (${_searchedDevices.length})'),
                 ],
               ),
             ),
@@ -1362,7 +1408,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               const CircularProgressIndicator(color: AppColors.primary),
               const SizedBox(height: 16),
               Text(
-                'Searching devices, customers, and repairs for "${_topSearchController.text}"...',
+                'Searching repairs, sales, customers, and devices for "${_topSearchController.text}"...',
                 style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
@@ -1394,7 +1440,9 @@ class DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    final totalCount = _searchedDevices.length + _searchedCustomers.length + _searchedRepairs.length;
+    final totalCount = _searchedRepairs.length + _searchedSales.length + _searchedCustomersTotal + _searchedDevices.length;
+    final query = _topSearchController.text.trim();
+    const int maxPreview = 5;
 
     if (totalCount == 0) {
       return Center(
@@ -1419,7 +1467,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'No matching devices, IMEIs, customer names, or phone numbers found.\nTry searching with a partial name or digits.',
+                'No matching repairs, sales, customers, or devices found.\nTry searching with a partial name or digits.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
                 textAlign: TextAlign.center,
               ),
@@ -1433,6 +1481,22 @@ class DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       );
+    }
+
+    void openRepairsListing() {
+      Navigator.pushNamed(context, AppRoutes.repairs, arguments: {'search': query, 'period': 'all_time'});
+    }
+
+    void openSalesListing() {
+      Navigator.pushNamed(context, AppRoutes.sales, arguments: {'search': query, 'period': 'all_time'});
+    }
+
+    void openCustomersListing() {
+      Navigator.pushNamed(context, AppRoutes.customers, arguments: {'search': query});
+    }
+
+    void openDevicesListing() {
+      Navigator.pushNamed(context, AppRoutes.deviceSearch, arguments: {'search': query});
     }
 
     return ListView(
@@ -1451,7 +1515,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Found $totalCount direct match(es)',
+                'Found $totalCount match(es) • Recent first',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.primary),
               ),
               InkWell(
@@ -1462,34 +1526,66 @@ class DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
 
-        // 1. Devices section
-        if ((_searchFilterTab == 'all' || _searchFilterTab == 'devices') && _searchedDevices.isNotEmpty) ...[
-          _buildSearchSectionHeader('📱 Registered Devices & IMEIs', _searchedDevices.length, onBrowseAll: () {
-            Navigator.pushNamed(context, AppRoutes.deviceSearch);
-          }),
-          const SizedBox(height: 8),
-          ..._searchedDevices.map(_buildSearchedDeviceCard),
-          const SizedBox(height: 14),
-        ],
-
-        // 2. Customers section
-        if ((_searchFilterTab == 'all' || _searchFilterTab == 'customers') && _searchedCustomers.isNotEmpty) ...[
-          _buildSearchSectionHeader('👤 Customers & Phone Numbers', _searchedCustomers.length, onBrowseAll: () {
-            Navigator.pushNamed(context, AppRoutes.customers);
-          }),
-          const SizedBox(height: 8),
-          ..._searchedCustomers.map(_buildSearchedCustomerCard),
-          const SizedBox(height: 14),
-        ],
-
-        // 3. Repairs section
+        // 1. PRIORITY: Repair Job Cards
         if ((_searchFilterTab == 'all' || _searchFilterTab == 'repairs') && _searchedRepairs.isNotEmpty) ...[
-          _buildSearchSectionHeader('🔧 Repair Job Cards', _searchedRepairs.length),
+          _buildSearchSectionHeader('🔧 Repair Job Cards', _searchedRepairs.length, onBrowseAll: openRepairsListing),
           const SizedBox(height: 8),
-          ..._searchedRepairs.map(_buildSearchedRepairCard),
+          ..._searchedRepairs.take(maxPreview).map(_buildSearchedRepairCard),
+          if (_searchedRepairs.length > maxPreview)
+            _buildViewAllSectionButton('View all ${_searchedRepairs.length} Repairs in Listing', openRepairsListing),
+          const SizedBox(height: 14),
+        ],
+
+        // 2. PRIORITY: Sales & Invoices
+        if ((_searchFilterTab == 'all' || _searchFilterTab == 'sales') && _searchedSales.isNotEmpty) ...[
+          _buildSearchSectionHeader('🛍️ Sales & Invoices', _searchedSales.length, onBrowseAll: openSalesListing),
+          const SizedBox(height: 8),
+          ..._searchedSales.take(maxPreview).map(_buildSearchedSaleCard),
+          if (_searchedSales.length > maxPreview)
+            _buildViewAllSectionButton('View all ${_searchedSales.length} Sales in Listing', openSalesListing),
+          const SizedBox(height: 14),
+        ],
+
+        // 3. Customers
+        if ((_searchFilterTab == 'all' || _searchFilterTab == 'customers') && _searchedCustomers.isNotEmpty) ...[
+          _buildSearchSectionHeader('👤 Customers & Phone Numbers', _searchedCustomersTotal, onBrowseAll: openCustomersListing),
+          const SizedBox(height: 8),
+          ..._searchedCustomers.take(maxPreview).map(_buildSearchedCustomerCard),
+          if (_searchedCustomersTotal > maxPreview)
+            _buildViewAllSectionButton('View all $_searchedCustomersTotal Customers in Listing', openCustomersListing),
+          const SizedBox(height: 14),
+        ],
+
+        // 4. Devices
+        if ((_searchFilterTab == 'all' || _searchFilterTab == 'devices') && _searchedDevices.isNotEmpty) ...[
+          _buildSearchSectionHeader('📱 Registered Devices & IMEIs', _searchedDevices.length, onBrowseAll: openDevicesListing),
+          const SizedBox(height: 8),
+          ..._searchedDevices.take(maxPreview).map(_buildSearchedDeviceCard),
+          if (_searchedDevices.length > maxPreview)
+            _buildViewAllSectionButton('View all ${_searchedDevices.length} Devices in Listing', openDevicesListing),
           const SizedBox(height: 14),
         ],
       ],
+    );
+  }
+
+  Widget _buildViewAllSectionButton(String label, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: const Icon(Icons.open_in_new_rounded, size: 15),
+          label: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            side: BorderSide(color: AppColors.primary.withOpacity(0.35)),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1518,6 +1614,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     final customer = device.customer;
     final hasImei1 = device.imei1 != null && device.imei1!.trim().isNotEmpty;
     final hasImei2 = device.imei2 != null && device.imei2!.trim().isNotEmpty;
+    final dateStr = DateHelper.formatDate(device.purchaseDate ?? device.createdAt);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1551,7 +1648,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        device.deviceType,
+                        dateStr.isNotEmpty ? '${device.deviceType} • $dateStr' : device.deviceType,
                         style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
                       ),
                     ],
@@ -1659,6 +1756,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildSearchedCustomerCard(Customer customer) {
+    final dateStr = DateHelper.formatDate(customer.createdAt);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: CustomCard(
@@ -1682,19 +1780,55 @@ class DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    customer.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-                  ),
-                  const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.phone_rounded, size: 12, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        customer.mobile,
-                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                      Expanded(
+                        child: Text(
+                          customer.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
+                      if (customer.totalDue > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'Due: ₹${customer.totalDue.toStringAsFixed(0)}',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red.shade700),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.phone_rounded, size: 12, color: AppColors.textSecondary),
+                          const SizedBox(width: 4),
+                          Text(
+                            customer.mobile,
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                      if (dateStr.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.calendar_today_rounded, size: 11, color: AppColors.textMuted),
+                            const SizedBox(width: 3),
+                            Text(dateStr, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                          ],
+                        ),
                     ],
                   ),
                   if (customer.city != null && customer.city!.isNotEmpty) ...[
@@ -1726,9 +1860,123 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _buildSearchedSaleCard(Sale sale) {
+    final isPaid = sale.paymentStatus == 'paid';
+    final isPartial = sale.paymentStatus == 'partially_paid';
+    final statusColor = isPaid
+        ? Colors.green.shade700
+        : (isPartial ? Colors.orange.shade800 : Colors.red.shade700);
+    final statusLabel = isPaid ? 'PAID' : (isPartial ? 'PARTIAL' : 'DUE');
+    final dateStr = DateHelper.formatDate(sale.saleDate.isNotEmpty ? sale.saleDate : sale.createdAt);
+    final customerName = sale.customerName?.trim().isNotEmpty == true
+        ? sale.customerName!
+        : (sale.customer?.name ?? 'Walk-in Customer');
+    final customerMobile = sale.customerMobile?.trim().isNotEmpty == true
+        ? sale.customerMobile!
+        : (sale.customer?.mobile ?? '');
+    final itemsSummary = sale.items.isNotEmpty
+        ? sale.items.map((e) => '${e.productName}${e.quantity > 1 ? ' x${e.quantity}' : ''}').join(', ')
+        : '';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: CustomCard(
+        padding: const EdgeInsets.all(14),
+        onTap: () {
+          Navigator.pushNamed(context, AppRoutes.saleDetails, arguments: sale);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.shade50,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '#${sale.invoiceNumber}',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.teal.shade800),
+                      ),
+                    ),
+                    if (dateStr.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      const Icon(Icons.calendar_today_rounded, size: 11, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(dateStr, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+                    ],
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10.5, color: statusColor),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              customerMobile.isNotEmpty ? '$customerName ($customerMobile)' : customerName,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            if (itemsSummary.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(
+                itemsSummary,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Total: ₹${sale.grandTotal.toStringAsFixed(0)}${sale.amountDue > 0 ? ' (Due: ₹${sale.amountDue.toStringAsFixed(0)})' : ''}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: sale.amountDue > 0 ? AppColors.error : AppColors.success,
+                  ),
+                ),
+                Row(
+                  children: [
+                    if (customerMobile.isNotEmpty)
+                      IconButton(
+                        icon: const WhatsAppIcon(size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: 'WhatsApp Invoice',
+                        onPressed: () => WhatsAppHelper.showWhatsAppSalePromptDialog(context, sale),
+                      ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.textMuted),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchedRepairCard(Repair repair) {
     final statusColor = _getRepairStatusColor(repair.repairStatus);
     final totalCost = repair.finalCost > 0 ? repair.finalCost : repair.estimatedCost;
+    final dateStr = DateHelper.formatDate(repair.dateReceived.isNotEmpty ? repair.dateReceived : repair.createdAt);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1743,16 +1991,29 @@ class DashboardScreenState extends State<DashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '#${repair.jobNumber}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '#${repair.jobNumber}',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                      ),
+                    ),
+                    if (dateStr.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      const Icon(Icons.calendar_today_rounded, size: 11, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        dateStr,
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ],
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

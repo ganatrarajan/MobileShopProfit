@@ -64,11 +64,30 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   int get _dueCustomersCount => _customers.where((c) => c.totalDue > 0).length;
   double get _totalDueSum => _customers.fold(0.0, (sum, c) => sum + c.totalDue);
 
+  bool _hasParsedArgs = false;
+
   @override
   void initState() {
     super.initState();
-    _fetchCustomers(page: 1);
     _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasParsedArgs) {
+      _hasParsedArgs = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map) {
+        if (args.containsKey('search') && args['search'] != null) {
+          _searchController.text = args['search'].toString();
+        }
+        if (args.containsKey('filter') && args['filter'] != null) {
+          _selectedFilter = args['filter'].toString();
+        }
+      }
+      _fetchCustomers(page: 1);
+    }
   }
 
   @override
@@ -989,9 +1008,19 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
   File? _selectedFile;
   String? _fileName;
   List<Map<String, dynamic>> _parsedRows = [];
+  int _newCount = 0;
+  int _existsCount = 0;
+  int _invalidCount = 0;
   bool _isParsing = false;
   bool _isImporting = false;
   String? _errorMessage;
+
+  // Post-import result summary
+  Map<String, dynamic>? _importResult;
+
+  String _cleanMobile(dynamic raw) {
+    return (raw ?? '').toString().replaceAll(RegExp(r'\D'), '');
+  }
 
   Future<void> _pickFile() async {
     try {
@@ -1009,6 +1038,11 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
           _fileName = result.files.single.name;
           _isParsing = true;
           _errorMessage = null;
+          _importResult = null;
+          _parsedRows = [];
+          _newCount = 0;
+          _existsCount = 0;
+          _invalidCount = 0;
         });
 
         // Read and parse CSV
@@ -1021,20 +1055,67 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
         }
 
         final rows = CustomerExportHelper.parseCsv(content);
+        if (rows.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _isParsing = false;
+            _errorMessage = 'No valid customer rows found in file. Ensure headers: name, mobile, etc.';
+          });
+          return;
+        }
+
+        // Collect valid-format mobiles to check against shop database
+        final mobilesToCheck = <String>[];
+        for (final r in rows) {
+          final clean = _cleanMobile(r['mobile']);
+          if (clean.length >= 10) {
+            mobilesToCheck.add(clean);
+          }
+        }
+
+        final existingSet = mobilesToCheck.isNotEmpty
+            ? await _repository.previewImportMobiles(mobilesToCheck)
+            : <String>{};
+
+        if (!mounted) return;
+
+        int newCount = 0;
+        int existsCount = 0;
+        int invalidCount = 0;
+        final seenInFile = <String>{};
+
+        for (final r in rows) {
+          final name = (r['name'] ?? '').toString().trim();
+          final clean = _cleanMobile(r['mobile']);
+
+          if (name.isEmpty || clean.length < 10) {
+            r['_status'] = 'invalid';
+            invalidCount++;
+          } else if (existingSet.contains(clean) || seenInFile.contains(clean)) {
+            r['_status'] = 'exists';
+            existsCount++;
+          } else {
+            r['_status'] = 'new';
+            seenInFile.add(clean);
+            newCount++;
+          }
+        }
 
         setState(() {
           _isParsing = false;
           _parsedRows = rows;
-          if (rows.isEmpty) {
-            _errorMessage = 'No valid customer rows found in file. Ensure headers: name, mobile, etc.';
-          }
+          _newCount = newCount;
+          _existsCount = existsCount;
+          _invalidCount = invalidCount;
         });
       }
     } catch (e) {
-      setState(() {
-        _isParsing = false;
-        _errorMessage = 'Failed to read file: $e';
-      });
+      if (mounted) {
+        setState(() {
+          _isParsing = false;
+          _errorMessage = 'Failed to read file: $e';
+        });
+      }
     }
   }
 
@@ -1056,20 +1137,17 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
       setState(() => _isImporting = false);
 
       if (response.success) {
-        final data = response.data;
-        final total = data?['total'] ?? _parsedRows.length;
-        final imported = data?['imported'] ?? 0;
-        final updated = data?['updated'] ?? 0;
-        final skipped = data?['skipped'] ?? 0;
-
-        Navigator.pop(context); // Close bottom sheet
-
-        AppFeedback.showSuccess(
-          context,
-          title: 'Import Completed',
-          message: 'Total: $total | Added: $imported | Updated: $updated | Skipped: $skipped',
-        );
-
+        final data = response.data is Map ? Map<String, dynamic>.from(response.data as Map) : <String, dynamic>{};
+        setState(() {
+          _importResult = {
+            'total': data['total'] ?? _parsedRows.length,
+            'imported': data['imported'] ?? 0,
+            'already_exists': data['already_exists'] ?? data['updated'] ?? 0,
+            'skipped': data['skipped'] ?? 0,
+            'existing_customers': data['existing_customers'] is List ? List<String>.from(data['existing_customers']) : <String>[],
+            'errors': data['errors'] is List ? List<String>.from(data['errors']) : <String>[],
+          };
+        });
         widget.onImportSuccess();
       } else {
         setState(() {
@@ -1086,6 +1164,184 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
     }
   }
 
+  Widget _buildStatBox(String label, int count, Color color, Color bgColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withOpacity(0.3)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '$count',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResultView() {
+    final total = _importResult!['total'] as int;
+    final imported = _importResult!['imported'] as int;
+    final alreadyExists = _importResult!['already_exists'] as int;
+    final skipped = _importResult!['skipped'] as int;
+    final existingList = _importResult!['existing_customers'] as List<String>;
+    final errorsList = _importResult!['errors'] as List<String>;
+
+    final bool hasNew = imported > 0;
+    final bool onlyExisting = imported == 0 && alreadyExists > 0;
+
+    final Color headerColor = hasNew
+        ? Colors.green.shade700
+        : (onlyExisting ? Colors.orange.shade800 : Colors.red.shade700);
+    final IconData headerIcon = hasNew
+        ? Icons.check_circle_rounded
+        : (onlyExisting ? Icons.info_rounded : Icons.error_rounded);
+    final String headerTitle = hasNew
+        ? 'Import Completed'
+        : (onlyExisting ? 'Already Exists (No New Added)' : 'No Customers Imported');
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: headerColor.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(headerIcon, color: headerColor, size: 26),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    headerTitle,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: headerColor),
+                  ),
+                  Text(
+                    'Processed $total rows from ${_fileName ?? "file"}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            _buildStatBox('New Added', imported, Colors.green.shade700, Colors.green.shade50),
+            const SizedBox(width: 8),
+            _buildStatBox('Already Exists', alreadyExists, Colors.orange.shade800, Colors.orange.shade50),
+            const SizedBox(width: 8),
+            _buildStatBox('Invalid / Skip', skipped, Colors.red.shade700, Colors.red.shade50),
+          ],
+        ),
+        if (existingList.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Already Existing (Duplicates Not Added):',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.orange.shade900),
+                ),
+                const SizedBox(height: 4),
+                ...existingList.take(5).map((item) => Text(
+                      '• $item',
+                      style: TextStyle(fontSize: 11.5, color: Colors.orange.shade900),
+                    )),
+                if (existingList.length > 5)
+                  Text(
+                    '...and ${existingList.length - 5} more',
+                    style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.orange.shade800),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (errorsList.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Skipped / Invalid Rows:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                ),
+                const SizedBox(height: 4),
+                ...errorsList.take(5).map((err) => Text(
+                      '• $err',
+                      style: TextStyle(fontSize: 11.5, color: Colors.red.shade800),
+                    )),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 22),
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text(
+              'Done',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1100,10 +1356,12 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: _importResult != null
+            ? _buildResultView()
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             // Handle bar
             Center(
               child: Container(
@@ -1282,43 +1540,96 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
               ),
             ],
 
-            // Step 3: Preview parsed data
+            // Step 3: Preview parsed data with New / Already Exists / Invalid breakdown
             if (_parsedRows.isNotEmpty) ...[
               const SizedBox(height: 16),
+              Row(
+                children: [
+                  _buildStatBox('Valid (New)', _newCount, Colors.green.shade700, Colors.green.shade50),
+                  const SizedBox(width: 8),
+                  _buildStatBox('Already Exists', _existsCount, Colors.orange.shade800, Colors.orange.shade50),
+                  const SizedBox(width: 8),
+                  _buildStatBox('Invalid', _invalidCount, Colors.red.shade700, Colors.red.shade50),
+                ],
+              ),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50.withOpacity(0.5),
+                  color: _newCount > 0 ? Colors.green.shade50.withOpacity(0.5) : Colors.orange.shade50.withOpacity(0.6),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green.shade200),
+                  border: Border.all(
+                    color: _newCount > 0 ? Colors.green.shade200 : Colors.orange.shade200,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.verified_rounded, color: Colors.green, size: 18),
+                        Icon(
+                          _newCount > 0 ? Icons.verified_rounded : Icons.info_outline_rounded,
+                          color: _newCount > 0 ? Colors.green : Colors.orange.shade800,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${_parsedRows.length} valid customer rows recognized',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.green),
+                        Expanded(
+                          child: Text(
+                            _newCount > 0
+                                ? '$_newCount new customers ready to import${_existsCount > 0 ? ' ($_existsCount already exist)' : ''}'
+                                : 'All $_existsCount numbers already exist (no duplicates will be created)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                              color: _newCount > 0 ? Colors.green.shade800 : Colors.orange.shade900,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Mini preview of first 3 items
-                    ..._parsedRows.take(3).map((r) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2.0),
-                          child: Text(
-                            '• ${r['name'] ?? 'Unknown'} (${r['mobile'] ?? '-'}) ${r['city'] != null ? ' - ${r['city']}' : ''}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                          ),
-                        )),
-                    if (_parsedRows.length > 3)
+                    // Mini preview of first 4 items with status badge
+                    ..._parsedRows.take(4).map((r) {
+                      final status = r['_status']?.toString() ?? 'new';
+                      final Color badgeColor = status == 'new'
+                          ? Colors.green.shade700
+                          : (status == 'exists' ? Colors.orange.shade800 : Colors.red.shade700);
+                      final String badgeText = status == 'new'
+                          ? 'New'
+                          : (status == 'exists' ? 'Already Exists' : 'Invalid');
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3.0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '• ${r['name'] ?? 'Unknown'} (${r['mobile'] ?? '-'})',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                badgeText,
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    if (_parsedRows.length > 4)
                       Padding(
                         padding: const EdgeInsets.only(top: 4.0),
                         child: Text(
-                          '...and ${_parsedRows.length - 3} more customers',
+                          '...and ${_parsedRows.length - 4} more rows',
                           style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
                         ),
                       ),
@@ -1334,9 +1645,9 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: (_parsedRows.isEmpty || _isImporting) ? null : _startImport,
+                onPressed: (_parsedRows.isEmpty || _isImporting || _isParsing) ? null : _startImport,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: _newCount > 0 ? AppColors.primary : Colors.orange.shade700,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _isImporting
@@ -1353,7 +1664,11 @@ class _CustomerImportBottomSheetState extends State<_CustomerImportBottomSheet> 
                         ],
                       )
                     : Text(
-                        _parsedRows.isNotEmpty ? 'Import ${_parsedRows.length} Customers' : 'Select File to Import',
+                        _parsedRows.isEmpty
+                            ? 'Select File to Import'
+                            : (_newCount > 0
+                                ? 'Import $_newCount New Customers'
+                                : 'Sync / Check $_existsCount Existing'),
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                       ),
               ),

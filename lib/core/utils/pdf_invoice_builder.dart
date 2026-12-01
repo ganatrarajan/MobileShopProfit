@@ -156,8 +156,15 @@ class PdfInvoiceBuilder {
 
         final logoPath = shop['logo_path'] ?? shop['logo_url'] ?? shop['logo'];
         logoBytes = await _loadMediaBytes(logoPath?.toString());
-        final sigPath = shop['signature_path'] ?? shop['signature_url'] ?? shop['signature'];
-        signatureBytes = await _loadMediaBytes(sigPath?.toString());
+        if (sale.creatorRole == 'staff' &&
+            sale.creatorSignatureUrl != null &&
+            sale.creatorSignatureUrl!.isNotEmpty) {
+          signatureBytes = await _loadMediaBytes(sale.creatorSignatureUrl);
+        }
+        if (signatureBytes == null) {
+          final sigPath = shop['signature_path'] ?? shop['signature_url'] ?? shop['signature'];
+          signatureBytes = await _loadMediaBytes(sigPath?.toString());
+        }
       }
     } catch (_) {}
 
@@ -1011,8 +1018,15 @@ class PdfInvoiceBuilder {
 
         final logoPath = shop['logo_path'] ?? shop['logo_url'] ?? shop['logo'];
         logoBytes = await _loadMediaBytes(logoPath?.toString());
-        final sigPath = shop['signature_path'] ?? shop['signature_url'] ?? shop['signature'];
-        signatureBytes = await _loadMediaBytes(sigPath?.toString());
+        if (repair.creatorRole == 'staff' &&
+            repair.creatorSignatureUrl != null &&
+            repair.creatorSignatureUrl!.isNotEmpty) {
+          signatureBytes = await _loadMediaBytes(repair.creatorSignatureUrl);
+        }
+        if (signatureBytes == null) {
+          final sigPath = shop['signature_path'] ?? shop['signature_url'] ?? shop['signature'];
+          signatureBytes = await _loadMediaBytes(sigPath?.toString());
+        }
       }
     } catch (_) {}
 
