@@ -41,7 +41,7 @@ class RepairController extends Controller
         }
 
         $query = Repair::forShop($user->shop_id)
-            ->with(['customer', 'device', 'technician', 'parts', 'payments', 'creator', 'warranty']);
+            ->with(['customer', 'device', 'technician', 'parts', 'payments', 'creator.staff', 'warranty']);
 
         if ($request->filled('technician_id')) {
             $query->where('technician_id', $request->input('technician_id'));
@@ -325,7 +325,7 @@ class RepairController extends Controller
     {
         $user = $request->user();
         $repair = Repair::forShop($user->shop_id)
-            ->with(['customer', 'device', 'technician', 'parts', 'payments.creator', 'creator', 'warranty'])
+            ->with(['customer', 'device', 'technician', 'parts', 'payments.creator', 'creator.staff', 'warranty'])
             ->find($id);
 
         if (!$repair) {

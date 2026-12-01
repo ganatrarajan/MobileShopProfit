@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class StaffController extends Controller
 {
@@ -163,6 +164,8 @@ class StaffController extends Controller
                 'joining_date'   => $s->joining_date ? $s->joining_date->format('Y-m-d') : null,
                 'address'        => $s->address,
                 'notes'          => $s->notes,
+                'signature_path' => $s->signature_path,
+                'signature_url'  => $s->signature_url,
                 'is_active'      => (bool) $s->is_active,
                 'login_password' => $isOwner ? $s->user?->plain_password : null,
                 'permissions'    => $s->user?->permissions ?? [
@@ -321,6 +324,8 @@ class StaffController extends Controller
                 'joining_date'   => $staff->joining_date ? $staff->joining_date->format('Y-m-d') : null,
                 'address'        => $staff->address,
                 'notes'          => $staff->notes,
+                'signature_path' => $staff->signature_path,
+                'signature_url'  => $staff->signature_url,
                 'is_active'      => (bool) $staff->is_active,
                 'login_password' => $plainPassword,
                 'permissions'    => $permissions,
@@ -359,6 +364,8 @@ class StaffController extends Controller
                 'joining_date'   => $staff->joining_date ? $staff->joining_date->format('Y-m-d') : null,
                 'address'        => $staff->address,
                 'notes'          => $staff->notes,
+                'signature_path' => $staff->signature_path,
+                'signature_url'  => $staff->signature_url,
                 'is_active'      => (bool) $staff->is_active,
                 'login_password' => $isOwner ? $staff->user?->plain_password : null,
                 'permissions'    => $staff->user?->permissions ?? [],
@@ -504,6 +511,8 @@ class StaffController extends Controller
                 'joining_date'   => $staff->joining_date ? $staff->joining_date->format('Y-m-d') : null,
                 'address'        => $staff->address,
                 'notes'          => $staff->notes,
+                'signature_path' => $staff->signature_path,
+                'signature_url'  => $staff->signature_url,
                 'is_active'      => (bool) $staff->is_active,
                 'login_password' => $staff->user?->plain_password,
                 'permissions'    => $staff->user?->permissions ?? [],
@@ -594,6 +603,71 @@ class StaffController extends Controller
                 'id'        => $staff->id,
                 'name'      => $staff->name,
                 'is_active' => (bool) $staff->is_active,
+            ],
+        ]);
+    }
+
+    /**
+     * Upload or update a staff member's authorised signature.
+     */
+    public function uploadSignature(Request $request, int $id): JsonResponse
+    {
+        $owner = $request->user();
+        $shopId = $owner->shop_id ?? $owner->shop?->id;
+
+        $staff = Staff::forShop($shopId)->find($id);
+        if (!$staff) {
+            return response()->json(['success' => false, 'message' => 'Staff member not found.'], 404);
+        }
+
+        if (!$request->hasFile('signature')) {
+            return response()->json(['success' => false, 'message' => 'Signature file is required.'], 422);
+        }
+
+        if ($staff->signature_path && Storage::disk('public')->exists($staff->signature_path)) {
+            Storage::disk('public')->delete($staff->signature_path);
+        }
+
+        $path = $request->file('signature')->store('signatures/staff', 'public');
+        $staff->update(['signature_path' => $path]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Staff signature updated successfully.',
+            'data'    => [
+                'id'             => $staff->id,
+                'signature_path' => $staff->signature_path,
+                'signature_url'  => $staff->signature_url,
+            ],
+        ]);
+    }
+
+    /**
+     * Remove a staff member's signature.
+     */
+    public function removeSignature(Request $request, int $id): JsonResponse
+    {
+        $owner = $request->user();
+        $shopId = $owner->shop_id ?? $owner->shop?->id;
+
+        $staff = Staff::forShop($shopId)->find($id);
+        if (!$staff) {
+            return response()->json(['success' => false, 'message' => 'Staff member not found.'], 404);
+        }
+
+        if ($staff->signature_path && Storage::disk('public')->exists($staff->signature_path)) {
+            Storage::disk('public')->delete($staff->signature_path);
+        }
+
+        $staff->update(['signature_path' => null]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Staff signature removed successfully.',
+            'data'    => [
+                'id'             => $staff->id,
+                'signature_path' => null,
+                'signature_url'  => null,
             ],
         ]);
     }

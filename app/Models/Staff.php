@@ -24,7 +24,12 @@ class Staff extends Model
         'joining_date',
         'address',
         'notes',
+        'signature_path',
         'is_active',
+    ];
+
+    protected $appends = [
+        'signature_url',
     ];
 
     protected $casts = [
@@ -32,6 +37,17 @@ class Staff extends Model
         'salary'       => 'decimal:2',
         'joining_date' => 'date:Y-m-d',
     ];
+
+    public function getSignatureUrlAttribute(): ?string
+    {
+        if (!$this->signature_path) {
+            return null;
+        }
+        if (str_starts_with($this->signature_path, 'http://') || str_starts_with($this->signature_path, 'https://')) {
+            return $this->signature_path;
+        }
+        return asset(\Illuminate\Support\Facades\Storage::url($this->signature_path));
+    }
 
     public function scopeForShop($query, $shopId)
     {

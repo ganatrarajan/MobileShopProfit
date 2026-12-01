@@ -297,6 +297,47 @@ class CustomerController extends Controller
     }
 
     /**
+     * Check which mobile numbers already exist in the current shop before importing.
+     */
+    public function importPreview(Request $request): JsonResponse
+    {
+        $shopId = $request->user()->shop_id;
+        if (!$shopId) {
+            return $this->errorResponse('No shop profile found for this owner', 400);
+        }
+
+        $mobiles = $request->input('mobiles', []);
+        if (!is_array($mobiles) || empty($mobiles)) {
+            return response()->json([
+                'success' => true,
+                'data' => ['existing_mobiles' => []],
+            ]);
+        }
+
+        $cleanMobiles = collect($mobiles)
+            ->map(fn ($m) => preg_replace('/\D/', '', (string) $m))
+            ->filter(fn ($m) => strlen($m) >= 10)
+            ->unique()
+            ->values()
+            ->all();
+
+        $existingMobiles = empty($cleanMobiles)
+            ? []
+            : Customer::where('shop_id', $shopId)
+                ->whereIn('mobile', $cleanMobiles)
+                ->pluck('mobile')
+                ->values()
+                ->all();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'existing_mobiles' => $existingMobiles,
+            ],
+        ]);
+    }
+
+    /**
      * Import customers via CSV file or JSON array.
      */
     public function import(Request $request): JsonResponse
@@ -361,7 +402,10 @@ class CustomerController extends Controller
 
         $imported = 0;
         $updated = 0;
+        $alreadyExists = 0;
         $skipped = 0;
+        $seenMobiles = [];
+        $existingCustomers = [];
         $errors = [];
 
         foreach ($rows as $index => $row) {
@@ -382,6 +426,13 @@ class CustomerController extends Controller
                 continue;
             }
 
+            if (isset($seenMobiles[$cleanMobile])) {
+                $alreadyExists++;
+                $existingCustomers[] = "$name ($cleanMobile) - duplicate in file";
+                continue;
+            }
+            $seenMobiles[$cleanMobile] = true;
+
             $cleanAltMobile = !empty($row['alternate_mobile']) ? preg_replace('/\D/', '', $row['alternate_mobile']) : null;
             $email = !empty($row['email']) && filter_var($row['email'], FILTER_VALIDATE_EMAIL) ? $row['email'] : null;
             $address = !empty($row['address']) ? trim($row['address']) : null;
@@ -399,6 +450,8 @@ class CustomerController extends Controller
                     'notes' => $existing->notes ?: $notes,
                 ]));
                 $updated++;
+                $alreadyExists++;
+                $existingCustomers[] = "{$existing->name} ($cleanMobile)";
             } else {
                 Customer::create([
                     'shop_id' => $shopId,
@@ -415,7 +468,7 @@ class CustomerController extends Controller
         }
 
         $total = count($rows);
-        $message = "Import completed: $imported new added, $updated existing updated";
+        $message = "Import completed: $imported new added, $alreadyExists already existed";
         if ($skipped > 0) {
             $message .= ", $skipped skipped.";
         } else {
@@ -428,8 +481,10 @@ class CustomerController extends Controller
             'data' => [
                 'total' => $total,
                 'imported' => $imported,
+                'already_exists' => $alreadyExists,
                 'updated' => $updated,
                 'skipped' => $skipped,
+                'existing_customers' => array_slice($existingCustomers, 0, 10),
                 'errors' => array_slice($errors, 0, 10),
             ],
         ]);
