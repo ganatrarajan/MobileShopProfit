@@ -60,7 +60,8 @@ class RepairController extends Controller
                       $dq->where('model', 'like', "%{$search}%")
                          ->orWhere('brand', 'like', "%{$search}%")
                          ->orWhere('imei_1', 'like', "%{$search}%")
-                         ->orWhere('imei_2', 'like', "%{$search}%");
+                         ->orWhere('imei_2', 'like', "%{$search}%")
+                         ->orWhere('serial_number', 'like', "%{$search}%");
                   });
             });
         }

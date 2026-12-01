@@ -53,6 +53,14 @@ class SaleController extends Controller
                       $iq->where('product_name', 'like', "%{$search}%")
                          ->orWhere('imei_1', 'like', "%{$search}%")
                          ->orWhere('imei_2', 'like', "%{$search}%")
+                         ->orWhere('serial_number', 'like', "%{$search}%")
+                         ->orWhere('brand', 'like', "%{$search}%")
+                         ->orWhere('model', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('device', function ($dq) use ($search) {
+                      $dq->where('imei_1', 'like', "%{$search}%")
+                         ->orWhere('imei_2', 'like', "%{$search}%")
+                         ->orWhere('serial_number', 'like', "%{$search}%")
                          ->orWhere('brand', 'like', "%{$search}%")
                          ->orWhere('model', 'like', "%{$search}%");
                   });
