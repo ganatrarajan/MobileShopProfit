@@ -30,6 +30,8 @@ class InventoryListScreenState extends State<InventoryListScreen> {
   Timer? _debounceTimer;
 
   List<InventoryItem> _items = [];
+  List<String> _categories = [];
+  List<String> _brands = [];
   InventoryMetrics? _metrics;
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -40,6 +42,8 @@ class InventoryListScreenState extends State<InventoryListScreen> {
   int _totalItems = 0;
 
   String _selectedType = 'all'; // all, mobile, spare_part, accessory, other
+  String _selectedCategory = 'all';
+  String _selectedBrand = 'all';
   String _selectedStockStatus = 'all'; // all, in_stock, low_stock, out_of_stock
   String _selectedSort = 'newest'; // newest, recently_updated, oldest, stock_high, stock_low, price_high, price_low
   String _selectedDatePreset = 'all'; // all, today, 7d, this_month, custom
@@ -56,6 +60,7 @@ class InventoryListScreenState extends State<InventoryListScreen> {
 
   final Map<String, String> _stockStatusLabels = {
     'all': 'All Stock',
+    'in_stock': 'In Stock',
     'low_stock': 'Low Stock',
     'out_of_stock': 'Out of Stock',
   };
@@ -158,6 +163,156 @@ class InventoryListScreenState extends State<InventoryListScreen> {
     _fetchInventory();
   }
 
+  void _showSearchablePickerSheet({
+    required String title,
+    required String searchHint,
+    required List<Map<String, String>> options,
+    required String currentValue,
+    required ValueChanged<String> onSelected,
+  }) {
+    final searchCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final q = searchCtrl.text.trim().toLowerCase();
+            final filtered = options
+                .where((o) => q.isEmpty || o['label']!.toLowerCase().contains(q))
+                .toList();
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        hintText: searchHint,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        isDense: true,
+                        filled: true,
+                        fillColor: Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 340),
+                      child: filtered.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Text('No matching options', style: TextStyle(color: AppColors.textMuted)),
+                              ),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              itemBuilder: (c, idx) {
+                                final opt = filtered[idx];
+                                final isSelected = currentValue == opt['value'];
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    opt['label']!,
+                                    style: TextStyle(
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      color: isSelected ? AppColors.primary : null,
+                                    ),
+                                  ),
+                                  trailing: isSelected
+                                      ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20)
+                                      : null,
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    onSelected(opt['value']!);
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildFilterDropdownPill({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.primary.withOpacity(0.1) : Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isActive ? AppColors.primary : Colors.grey.shade300,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 13.5, color: isActive ? AppColors.primary : AppColors.textSecondary),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
+                    color: isActive ? AppColors.primary : AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Icon(Icons.arrow_drop_down_rounded, size: 16, color: isActive ? AppColors.primary : AppColors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openFilterSortSheet() async {
     await showModalBottomSheet(
       context: context,
@@ -187,6 +342,8 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                             _dateFrom = null;
                             _dateTo = null;
                             _selectedType = 'all';
+                            _selectedCategory = 'all';
+                            _selectedBrand = 'all';
                             _selectedStockStatus = 'all';
                           });
                           _fetchInventory();
@@ -196,6 +353,50 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  const Text('Brand', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showSearchablePickerSheet(
+                        title: 'Select Brand',
+                        searchHint: 'Search brand (e.g. Apple, Samsung)...',
+                        currentValue: _selectedBrand,
+                        options: [
+                          const {'value': 'all', 'label': 'All Brands'},
+                          ..._brands.map((b) => {'value': b, 'label': b}),
+                        ],
+                        onSelected: (val) {
+                          setState(() => _selectedBrand = val);
+                          _fetchInventory();
+                        },
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _selectedBrand != 'all' ? AppColors.primary : Colors.grey.shade300),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _selectedBrand == 'all' ? 'All Brands' : _selectedBrand,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _selectedBrand != 'all' ? AppColors.primary : AppColors.textPrimary,
+                            ),
+                          ),
+                          const Icon(Icons.search_rounded, size: 18, color: AppColors.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   const Text('Sort By', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
                   const SizedBox(height: 8),
                   Wrap(
@@ -280,6 +481,8 @@ class InventoryListScreenState extends State<InventoryListScreen> {
       final response = await _inventoryRepository.getInventory(
         search: _searchController.text.trim(),
         itemType: _selectedType,
+        category: _selectedCategory,
+        brand: _selectedBrand,
         stockStatus: _selectedStockStatus,
         sort: _selectedSort,
         dateFrom: _dateFrom,
@@ -293,6 +496,12 @@ class InventoryListScreenState extends State<InventoryListScreen> {
           setState(() {
             _items = response.data!.items;
             _metrics = response.data!.metrics;
+            if (response.data!.categories.isNotEmpty) {
+              _categories = response.data!.categories;
+            }
+            if (response.data!.brands.isNotEmpty) {
+              _brands = response.data!.brands;
+            }
             _currentPage = response.data!.currentPage;
             _lastPage = response.data!.lastPage;
             _totalItems = response.data!.total;
@@ -324,6 +533,8 @@ class InventoryListScreenState extends State<InventoryListScreen> {
       final response = await _inventoryRepository.getInventory(
         search: _searchController.text.trim(),
         itemType: _selectedType,
+        category: _selectedCategory,
+        brand: _selectedBrand,
         stockStatus: _selectedStockStatus,
         sort: _selectedSort,
         dateFrom: _dateFrom,
@@ -377,7 +588,7 @@ class InventoryListScreenState extends State<InventoryListScreen> {
         if (_metrics != null)
           Container(
             color: AppColors.primary,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Row(
               children: [
                 Expanded(
@@ -437,7 +648,7 @@ class InventoryListScreenState extends State<InventoryListScreen> {
 
         // 2. Search Box + Filter/Sort Button
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           color: AppColors.primary,
           child: Row(
             children: [
@@ -447,11 +658,11 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                   onChanged: _onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'Search Name, SKU, Brand, Model, IMEI...',
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12.5),
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary, size: 20),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, color: AppColors.textMuted),
+                            icon: const Icon(Icons.clear_rounded, color: AppColors.textMuted, size: 18),
                             onPressed: () {
                               _debounceTimer?.cancel();
                               _searchController.clear();
@@ -461,14 +672,15 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                         : null,
                     filled: true,
                     fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Material(
-                color: (_selectedDatePreset != 'all' || _selectedSort != 'newest')
+                color: (_selectedBrand != 'all' || _selectedDatePreset != 'all' || _selectedSort != 'newest')
                     ? Colors.amber.shade400
                     : Colors.white,
                 borderRadius: BorderRadius.circular(10),
@@ -476,13 +688,13 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                   onTap: _openFilterSortSheet,
                   borderRadius: BorderRadius.circular(10),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     child: Icon(
                       Icons.tune_rounded,
-                      color: (_selectedDatePreset != 'all' || _selectedSort != 'newest')
+                      color: (_selectedBrand != 'all' || _selectedDatePreset != 'all' || _selectedSort != 'newest')
                           ? Colors.black87
                           : AppColors.primary,
-                      size: 22,
+                      size: 20,
                     ),
                   ),
                 ),
@@ -491,36 +703,75 @@ class InventoryListScreenState extends State<InventoryListScreen> {
           ),
         ),
 
-        // 2.5 Active Context Filter Banner
-        if (_selectedStockStatus != 'all' || _selectedType != 'all' || _selectedDatePreset != 'all' || _selectedSort != 'newest')
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.filter_alt_rounded, color: AppColors.primary, size: 16),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    [
-                      if (_selectedStockStatus != 'all') _stockStatusLabels[_selectedStockStatus] ?? _selectedStockStatus,
-                      if (_selectedType != 'all') _typeLabels[_selectedType] ?? _selectedType,
-                      if (_selectedDatePreset != 'all') (_dateFrom != null ? '$_dateFrom to $_dateTo' : _selectedDatePreset),
-                      if (_selectedSort != 'newest') 'Sort: ${_sortLabels[_selectedSort] ?? _selectedSort}',
-                    ].join(' • '),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
-                  ),
+        // 3. Compact Single-Row Filter Bar (Searchable Bottom Sheets)
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              _buildFilterDropdownPill(
+                icon: Icons.devices_other_rounded,
+                label: _typeLabels[_selectedType] ?? 'Type',
+                isActive: _selectedType != 'all',
+                onTap: () => _showSearchablePickerSheet(
+                  title: 'Select Item Type',
+                  searchHint: 'Search type...',
+                  currentValue: _selectedType,
+                  options: _typeLabels.entries
+                      .map((e) => {'value': e.key, 'label': e.value})
+                      .toList(),
+                  onSelected: (val) {
+                    setState(() => _selectedType = val);
+                    _fetchInventory();
+                  },
                 ),
+              ),
+              const SizedBox(width: 6),
+              _buildFilterDropdownPill(
+                icon: Icons.category_outlined,
+                label: _selectedCategory == 'all' ? 'Category' : _selectedCategory,
+                isActive: _selectedCategory != 'all',
+                onTap: () => _showSearchablePickerSheet(
+                  title: 'Select Category',
+                  searchHint: 'Search category (e.g. Batteries)...',
+                  currentValue: _selectedCategory,
+                  options: [
+                    const {'value': 'all', 'label': 'All Categories'},
+                    ..._categories.map((c) => {'value': c, 'label': c}),
+                  ],
+                  onSelected: (val) {
+                    setState(() => _selectedCategory = val);
+                    _fetchInventory();
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              _buildFilterDropdownPill(
+                icon: Icons.inventory_2_outlined,
+                label: _stockStatusLabels[_selectedStockStatus] ?? 'Stock',
+                isActive: _selectedStockStatus != 'all',
+                onTap: () => _showSearchablePickerSheet(
+                  title: 'Select Stock Status',
+                  searchHint: 'Search stock status...',
+                  currentValue: _selectedStockStatus,
+                  options: _stockStatusLabels.entries
+                      .map((e) => {'value': e.key, 'label': e.value})
+                      .toList(),
+                  onSelected: (val) {
+                    setState(() => _selectedStockStatus = val);
+                    _fetchInventory();
+                  },
+                ),
+              ),
+              if (_selectedStockStatus != 'all' || _selectedType != 'all' || _selectedCategory != 'all' || _selectedBrand != 'all' || _selectedDatePreset != 'all' || _selectedSort != 'newest') ...[
+                const SizedBox(width: 6),
                 InkWell(
                   onTap: () {
                     setState(() {
                       _selectedStockStatus = 'all';
                       _selectedType = 'all';
+                      _selectedCategory = 'all';
+                      _selectedBrand = 'all';
                       _selectedSort = 'newest';
                       _selectedDatePreset = 'all';
                       _dateFrom = null;
@@ -528,73 +779,18 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                     });
                     _fetchInventory();
                   },
+                  borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Clear Filter', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                        SizedBox(width: 4),
-                        Icon(Icons.close_rounded, color: Colors.white, size: 13),
-                      ],
-                    ),
+                    child: const Icon(Icons.filter_alt_off_rounded, color: Colors.white, size: 16),
                   ),
                 ),
               ],
-            ),
-          ),
-
-        // 3. Filter Chips Row
-        Container(
-          height: 48,
-          color: Colors.white,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            children: [
-              ..._typeLabels.entries.map((entry) {
-                final isSelected = _selectedType == entry.key;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6.0),
-                  child: ChoiceChip(
-                    label: Text(entry.value),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedType = entry.key);
-                        _fetchInventory();
-                      }
-                    },
-                    selectedColor: AppColors.primary,
-                    backgroundColor: Colors.grey.shade100,
-                    labelStyle: TextStyle(color: isSelected ? Colors.white : AppColors.textSecondary, fontSize: 12),
-                  ),
-                );
-              }),
-              const SizedBox(width: 8),
-              ..._stockStatusLabels.entries.map((entry) {
-                final isSelected = _selectedStockStatus == entry.key;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6.0),
-                  child: ChoiceChip(
-                    label: Text(entry.value),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedStockStatus = entry.key);
-                        _fetchInventory();
-                      }
-                    },
-                    selectedColor: AppColors.accent,
-                    backgroundColor: Colors.grey.shade100,
-                    labelStyle: TextStyle(color: isSelected ? Colors.white : AppColors.textSecondary, fontSize: 12),
-                  ),
-                );
-              }),
             ],
           ),
         ),

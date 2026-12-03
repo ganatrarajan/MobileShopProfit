@@ -36,6 +36,7 @@ List<String> _parseListString(dynamic val) {
 class RepairPart {
   final int id;
   final int repairId;
+  final int? inventoryItemId;
   final String partName;
   final int quantity;
   final double? costPrice;
@@ -46,6 +47,7 @@ class RepairPart {
   RepairPart({
     required this.id,
     required this.repairId,
+    this.inventoryItemId,
     required this.partName,
     this.quantity = 1,
     this.costPrice,
@@ -58,6 +60,7 @@ class RepairPart {
     return RepairPart(
       id: _parseInt(json['id']),
       repairId: _parseInt(json['repair_id']),
+      inventoryItemId: json['inventory_item_id'] != null ? _parseInt(json['inventory_item_id']) : null,
       partName: json['part_name']?.toString() ?? '',
       quantity: _parseInt(json['quantity'], defaultValue: 1),
       costPrice: json['cost_price'] != null ? _parseDouble(json['cost_price']) : null,

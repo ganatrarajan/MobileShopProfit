@@ -31,12 +31,20 @@ class UsedMobileListScreen extends StatefulWidget {
 class UsedMobileListScreenState extends State<UsedMobileListScreen> {
   final UsedMobileRepository _repo = UsedMobileRepository();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   List<UsedMobile> _mobiles = [];
   UsedMobileStats _stats = UsedMobileStats.empty();
   bool _isLoading = true;
+  bool _isLoadingMore = false;
+  int _currentPage = 1;
+  int _lastPage = 1;
+  int _totalItems = 0;
+
   String _selectedFilter = 'in_stock'; // default: in_stock for showroom
+  String _selectedDeviceType = 'all'; // all, mobile, laptop, tablet, smartwatch, other
   String _selectedBrand = 'all'; // all, or specific brand filter
+  final String _selectedSort = 'newest'; // newest (recently added first)
   bool _isKpiExpanded = false; // collapsible by default to save 60% of the screen
   bool _hasParsedArgs = false;
   Timer? _debounceTimer;
@@ -124,6 +132,122 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
       default:
         return 'All Time';
     }
+  }
+
+  static const List<Map<String, String>> _deviceTypeOptions = [
+    {'value': 'all', 'label': 'All Devices'},
+    {'value': 'mobile', 'label': 'Mobile'},
+    {'value': 'laptop', 'label': 'Laptop'},
+    {'value': 'tablet', 'label': 'Tablet / iPad'},
+    {'value': 'smartwatch', 'label': 'Smartwatch'},
+    {'value': 'other', 'label': 'Other'},
+  ];
+
+  String get _deviceTypeLabel {
+    return _deviceTypeOptions.firstWhere(
+      (e) => e['value'] == _selectedDeviceType,
+      orElse: () => const {'value': 'all', 'label': 'All Devices'},
+    )['label']!;
+  }
+
+  void _showDeviceTypeBottomSheet(bool isDark) {
+    final searchCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final q = searchCtrl.text.trim().toLowerCase();
+            final filtered = _deviceTypeOptions
+                .where((o) => q.isEmpty || o['label']!.toLowerCase().contains(q))
+                .toList();
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Select Device Type',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Search device type...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        isDense: true,
+                        filled: true,
+                        fillColor: isDark ? AppColors.darkSurface : Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 320),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: filtered.length,
+                        itemBuilder: (c, idx) {
+                          final opt = filtered[idx];
+                          final isSelected = _selectedDeviceType == opt['value'];
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              opt['label']!,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                color: isSelected ? AppColors.primary : null,
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20)
+                                : null,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              setState(() {
+                                _selectedDeviceType = opt['value']!;
+                                _selectedBrand = 'all';
+                              });
+                              fetchMobiles();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showDateFilterBottomSheet() {
@@ -234,12 +358,24 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
     AuthStorage().isOwner().then((val) {
       if (mounted) setState(() => _isOwner = val);
     });
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
+        !_isLoading &&
+        !_isLoadingMore &&
+        _currentPage < _lastPage) {
+      _loadMoreMobiles();
+    }
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -371,24 +507,59 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
   }
 
   Future<void> fetchMobiles({int page = 1}) async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _currentPage = 1;
+    });
 
     final res = await _repo.getUsedMobiles(
       status: _selectedFilter == 'all' ? null : _selectedFilter,
+      deviceType: _selectedDeviceType == 'all' ? null : _selectedDeviceType,
       search: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
       dateFrom: _dateFrom,
       dateTo: _dateTo,
+      sort: _selectedSort,
       page: page,
+      perPage: 20,
     );
 
     if (mounted) {
       setState(() {
         _mobiles = res.mobiles;
         _stats = res.stats;
+        _currentPage = res.currentPage;
+        _lastPage = res.lastPage;
+        _totalItems = res.total;
         _isLoading = false;
         if (_selectedBrand != 'all' && !_brandCounts.containsKey(_selectedBrand)) {
           _selectedBrand = 'all';
         }
+      });
+    }
+  }
+
+  Future<void> _loadMoreMobiles() async {
+    if (_isLoadingMore || _currentPage >= _lastPage) return;
+    setState(() => _isLoadingMore = true);
+
+    final res = await _repo.getUsedMobiles(
+      status: _selectedFilter == 'all' ? null : _selectedFilter,
+      deviceType: _selectedDeviceType == 'all' ? null : _selectedDeviceType,
+      search: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+      dateFrom: _dateFrom,
+      dateTo: _dateTo,
+      sort: _selectedSort,
+      page: _currentPage + 1,
+      perPage: 20,
+    );
+
+    if (mounted) {
+      setState(() {
+        _mobiles.addAll(res.mobiles);
+        _currentPage = res.currentPage;
+        _lastPage = res.lastPage;
+        _totalItems = res.total;
+        _isLoadingMore = false;
       });
     }
   }
@@ -423,6 +594,7 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
       body: RefreshIndicator(
         onRefresh: fetchMobiles,
         child: CustomScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             // Top KPI Banner (Lifetime summary of stock, sales & profit)
@@ -478,7 +650,7 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // 2. Date Filter Button (Full Width Row)
+                    // 2. Date Filter & Device Type Dropdown Row
                     Row(
                       children: [
                         Expanded(
@@ -486,7 +658,8 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                             onTap: _showDateFilterBottomSheet,
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              height: 40,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: AppColors.accent,
                                 borderRadius: BorderRadius.circular(10),
@@ -494,17 +667,51 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 16),
-                                  const SizedBox(width: 6),
+                                  const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 15),
+                                  const SizedBox(width: 5),
                                   Flexible(
                                     child: Text(
-                                      'Filter Date: $_dateFilterLabel',
+                                      _dateFilterLabel,
                                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
                                   const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 18),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _showDeviceTypeBottomSheet(isDark),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              height: 40,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: isDark ? AppColors.darkSurface : Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.devices_rounded, size: 15, color: AppColors.primary),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _deviceTypeLabel,
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white : AppColors.textPrimary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_drop_down_rounded, color: AppColors.primary, size: 20),
                                 ],
                               ),
                             ),
@@ -605,8 +812,37 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (ctx, i) => _buildMobileCard(_filteredMobiles[i], isDark),
-                    childCount: _filteredMobiles.length,
+                    (ctx, i) {
+                      if (i == _filteredMobiles.length) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Showing ${_filteredMobiles.length} of $_totalItems devices',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                              ),
+                              if (_currentPage < _lastPage) ...[
+                                const SizedBox(height: 8),
+                                _isLoadingMore
+                                    ? const SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : OutlinedButton.icon(
+                                        onPressed: _loadMoreMobiles,
+                                        icon: const Icon(Icons.expand_more_rounded, size: 18),
+                                        label: const Text('Load More Devices'),
+                                      ),
+                              ],
+                            ],
+                          ),
+                        );
+                      }
+                      return _buildMobileCard(_filteredMobiles[i], isDark);
+                    },
+                    childCount: _filteredMobiles.length + 1,
                   ),
                 ),
               ),
@@ -1605,6 +1841,23 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                       style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_today_outlined, size: 10.5, color: Colors.grey.shade600),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            isSold && mobile.saleDate != null
+                                ? 'Sold: ${DateHelper.formatDate(mobile.saleDate!.toIso8601String())} • Bought: ${DateHelper.formatDate(mobile.purchaseDate.toIso8601String())}'
+                                : 'Added: ${DateHelper.formatDate(mobile.purchaseDate.toIso8601String())}',
+                            style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                     if (isSold && mobile.buyerName != null && mobile.buyerName!.isNotEmpty) ...[
                       const SizedBox(height: 2),

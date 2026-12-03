@@ -364,6 +364,36 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
                 ),
             ],
           ),
+          if (_mobile.serialNumber != null && _mobile.serialNumber!.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(Icons.tag_rounded, size: 16, color: AppColors.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Serial No: ${_mobile.serialNumber}',
+                    style: const TextStyle(fontSize: 13, fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                  ),
+                ),
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: _mobile.serialNumber!));
+                    AppFeedback.showSuccess(
+                      context,
+                      title: '📋 Copied',
+                      message: 'Serial No. copied to clipboard: ${_mobile.serialNumber}',
+                      duration: const Duration(seconds: 2),
+                    );
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -802,6 +832,7 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
         children: [
           const Text('Device Condition & Details', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 12),
+          _detailRow('Device Type', _mobile.deviceType.toUpperCase()),
           _detailRow('Condition', _mobile.conditionLabel),
           if (_mobile.conditionNotes != null && _mobile.conditionNotes!.isNotEmpty)
             _detailRow('Faults / Notes', _mobile.conditionNotes!),
@@ -809,7 +840,10 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
           if (_mobile.ram != null || _mobile.storage != null)
             _detailRow('Configuration', '${_mobile.ram ?? ''} / ${_mobile.storage ?? ''}'),
           if (_mobile.batteryHealth != null) _detailRow('Battery Health', _mobile.batteryHealth!),
+          if (_mobile.imei1.isNotEmpty) _detailRow('Primary IMEI 1', _mobile.imei1),
           if (_mobile.imei2 != null && _mobile.imei2!.isNotEmpty) _detailRow('Secondary IMEI 2', _mobile.imei2!),
+          if (_mobile.serialNumber != null && _mobile.serialNumber!.trim().isNotEmpty)
+            _detailRow('Serial No.', _mobile.serialNumber!),
           if (_mobile.accessoriesIncluded.isNotEmpty)
             _detailRow('Accessories Handed', _mobile.accessoriesIncluded.join(', ')),
           if (_mobile.repairDetails != null && _mobile.repairDetails!.isNotEmpty)

@@ -64,6 +64,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
   bool _isManualBrandModel = false;
 
   // Condition & Accessories
+  String _deviceType = 'mobile';
   String _deviceCondition = 'good';
   late final TextEditingController _conditionNotesController;
   final Set<String> _selectedAccessories = {};
@@ -220,6 +221,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
 
     _brandController = TextEditingController(text: m?.brand ?? '');
     _modelController = TextEditingController(text: m?.model ?? '');
+    _deviceType = m?.deviceType ?? 'mobile';
     _imei1Controller = TextEditingController(text: m?.imei1 ?? '');
     _imei2Controller = TextEditingController(text: m?.imei2 ?? '');
     _serialController = TextEditingController(text: m?.serialNumber ?? '');
@@ -668,6 +670,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
 
       'brand': _brandController.text.trim(),
       'model': _modelController.text.trim(),
+      'device_type': _deviceType,
       'imei1': imei1.isNotEmpty ? imei1 : null,
       if (_imei2Controller.text.trim().isNotEmpty)
         'imei2': _imei2Controller.text.trim(),
@@ -904,6 +907,107 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
+
+                    _buildSelectField(
+                      label: 'Device Type',
+                      value: const {
+                        'mobile': 'Mobile Phone',
+                        'laptop': 'Laptop',
+                        'tablet': 'Tablet / iPad',
+                        'smartwatch': 'Smartwatch',
+                        'other': 'Other Device',
+                      }[_deviceType] ?? 'Mobile Phone',
+                      hint: 'Select Device Type',
+                      prefixIcon: Icons.devices_rounded,
+                      onTap: () {
+                        final searchCtrl = TextEditingController();
+                        const options = [
+                          {'value': 'mobile', 'label': 'Mobile Phone'},
+                          {'value': 'laptop', 'label': 'Laptop'},
+                          {'value': 'tablet', 'label': 'Tablet / iPad'},
+                          {'value': 'smartwatch', 'label': 'Smartwatch'},
+                          {'value': 'other', 'label': 'Other Device'},
+                        ];
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                          ),
+                          builder: (ctx) => StatefulBuilder(
+                            builder: (ctx, setSheetState) {
+                              final q = searchCtrl.text.trim().toLowerCase();
+                              final filtered = options
+                                  .where((o) => q.isEmpty || o['label']!.toLowerCase().contains(q))
+                                  .toList();
+                              return SafeArea(
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    16,
+                                    16,
+                                    16,
+                                    MediaQuery.of(ctx).viewInsets.bottom + 16,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Select Device Type',
+                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      TextField(
+                                        controller: searchCtrl,
+                                        onChanged: (_) => setSheetState(() {}),
+                                        decoration: InputDecoration(
+                                          hintText: 'Search device type...',
+                                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.grey.shade100,
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      ...filtered.map((opt) {
+                                        final selected = _deviceType == opt['value'];
+                                        return ListTile(
+                                          dense: true,
+                                          title: Text(
+                                            opt['label']!,
+                                            style: TextStyle(
+                                              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                                              color: selected ? AppColors.primary : null,
+                                            ),
+                                          ),
+                                          trailing: selected
+                                              ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20)
+                                              : null,
+                                          onTap: () {
+                                            Navigator.pop(ctx);
+                                            setState(() {
+                                              _deviceType = opt['value']!;
+                                              if (_deviceType != 'mobile') {
+                                                _isManualBrandModel = true;
+                                              }
+                                            });
+                                          },
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
 
                     if (!_isManualBrandModel) ...[
                       // Brand Selector (Opens Searchable Bottom Sheet with devices.json catalog)

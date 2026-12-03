@@ -39,6 +39,7 @@ import '../../features/repair/presentation/create_repair_screen.dart';
 import '../../features/repair/presentation/edit_repair_screen.dart';
 import '../../features/repair/presentation/repair_details_screen.dart';
 import '../../features/repair/presentation/repair_list_screen.dart';
+import '../../features/cash_register/presentation/cash_register_screen.dart';
 import '../../features/reports/presentation/customer_report_screen.dart';
 import '../../features/reports/presentation/expense_report_screen.dart';
 import '../../features/reports/presentation/inventory_report_screen.dart';
@@ -136,6 +137,7 @@ class AppRoutes {
   static const String expenseDetails = '/expense-details';
 
   static const String reportsHub = '/reports-hub';
+  static const String cashRegister = '/cash-register';
   static const String salesReport = '/sales-report';
   static const String repairReport = '/repair-report';
   static const String inventoryReport = '/inventory-report';
@@ -321,6 +323,8 @@ class AppRoutes {
 
       case reportsHub:
         return MaterialPageRoute(settings: settings, builder: (_) => const ReportsHubScreen());
+      case cashRegister:
+        return MaterialPageRoute(settings: settings, builder: (_) => const CashRegisterScreen());
       case salesReport:
         return MaterialPageRoute(settings: settings, builder: (_) => const SalesReportScreen());
       case repairReport:

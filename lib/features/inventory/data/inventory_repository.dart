@@ -6,6 +6,8 @@ import '../models/inventory_item.dart';
 class InventoryResponse {
   final InventoryMetrics metrics;
   final List<InventoryItem> items;
+  final List<String> categories;
+  final List<String> brands;
   final int currentPage;
   final int lastPage;
   final int total;
@@ -13,6 +15,8 @@ class InventoryResponse {
   InventoryResponse({
     required this.metrics,
     required this.items,
+    this.categories = const [],
+    this.brands = const [],
     required this.currentPage,
     required this.lastPage,
     required this.total,
@@ -26,6 +30,8 @@ class InventoryRepository {
   Future<ApiResponse<InventoryResponse>> getInventory({
     String? search,
     String? itemType,
+    String? category,
+    String? brand,
     String? stockStatus,
     String? sort,
     String? dateFrom,
@@ -38,6 +44,8 @@ class InventoryRepository {
       'per_page': perPage.toString(),
       if (search != null && search.isNotEmpty) 'search': search,
       if (itemType != null && itemType.isNotEmpty && itemType != 'all') 'item_type': itemType,
+      if (category != null && category.isNotEmpty && category != 'all') 'category': category,
+      if (brand != null && brand.isNotEmpty && brand != 'all') 'brand': brand,
       if (stockStatus != null && stockStatus.isNotEmpty && stockStatus != 'all') 'stock_status': stockStatus,
       if (sort != null && sort.isNotEmpty) 'sort': sort,
       if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
@@ -98,9 +106,18 @@ class InventoryRepository {
 
       final metrics = InventoryMetrics.fromJson(metricsMap);
 
+      final List<String> categories = (rawJson?['categories'] is List)
+          ? (rawJson!['categories'] as List).map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+          : [];
+      final List<String> brands = (rawJson?['brands'] is List)
+          ? (rawJson!['brands'] as List).map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+          : [];
+
       final resObj = InventoryResponse(
         metrics: metrics,
         items: items,
+        categories: categories,
+        brands: brands,
         currentPage: metaMap['current_page'] is int ? metaMap['current_page'] : 1,
         lastPage: metaMap['last_page'] is int ? metaMap['last_page'] : 1,
         total: metaMap['total'] is int ? metaMap['total'] : items.length,

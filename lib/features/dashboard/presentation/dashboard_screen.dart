@@ -38,6 +38,8 @@ import '../../sales/models/sale.dart';
 import '../../purchase/data/purchase_repository.dart';
 import '../../../core/services/fcm_service.dart';
 import '../../shop/presentation/digital_visiting_card_screen.dart';
+import '../../cash_register/data/cash_register_repository.dart';
+import '../../cash_register/models/cash_register_models.dart';
 import 'widgets/dashboard_drawer.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -107,6 +109,15 @@ class DashboardScreenState extends State<DashboardScreen> {
   final CustomerRepository _customerRepo = CustomerRepository();
   final RepairRepository _repairRepo = RepairRepository();
   final SaleRepository _saleRepo = SaleRepository();
+  final CashRegisterRepository _cashRepo = CashRegisterRepository();
+  CashRegisterSummary? _cashSummary;
+
+  Future<void> _fetchCashSummary() async {
+    final res = await _cashRepo.getSummary();
+    if (mounted && res.success && res.data != null) {
+      setState(() => _cashSummary = res.data);
+    }
+  }
 
   @override
   void initState() {
@@ -118,6 +129,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     _loadStoredShopInfo();
     _checkVisitingCardBannerVisibility();
     fetchDashboard();
+    _fetchCashSummary();
     _loadReferralStatus();
     NotificationRepository().pingAppOpen();
     FcmService().initialize(context);
@@ -493,6 +505,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       _selectedPeriod = period;
     });
     fetchDashboard();
+    _fetchCashSummary();
   }
 
   Future<void> _pickCustomDateRange() async {
@@ -507,6 +520,7 @@ class DashboardScreenState extends State<DashboardScreen> {
         _selectedPeriod = 'custom';
       });
       fetchDashboard();
+    _fetchCashSummary();
     }
   }
 
@@ -522,6 +536,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> fetchDashboard() async {
+    _fetchCashSummary();
     // 1. Instant cache retrieval for 0ms UI load on tab re-entry
     final cachedDashboard = _dashboardRepository.getCachedData(
       period: _selectedPeriod,
@@ -940,6 +955,10 @@ class DashboardScreenState extends State<DashboardScreen> {
                         // Helpful Notice When Selected Period Has No Records Yet
                         if (!_hasPeriodRecords)
                           _buildNoPeriodRecordsBanner(),
+
+                        // 0. Today's Cash & Money Register Quick Banner
+                        _buildCashRegisterTopCard(),
+                        const SizedBox(height: 14),
 
                         // 1. Financial Overview & Net Profit Card
                         _buildFinancialSummaryCard(_dashboardData!.financialOverview),
@@ -2539,6 +2558,105 @@ class DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Widget _buildCashRegisterTopCard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = _cashSummary;
+    final cashAmt = cs != null
+        ? (cs.isClosed ? (cs.session?.actualClosingCash ?? cs.expectedCash) : cs.expectedCash)
+        : 0.0;
+    final onlineAmt = cs?.netOnline ?? 0.0;
+
+    return InkWell(
+      onTap: () async {
+        await NavUtils.pushNamed(context, AppRoutes.cashRegister);
+        _fetchCashSummary();
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.primary.withOpacity(0.28)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.point_of_sale_rounded, color: AppColors.primary, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        "Today's Cash Register",
+                        style: TextStyle(
+                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'NEW',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  cs != null
+                      ? Row(
+                          children: [
+                            Text(
+                              'Cash: ₹${cashAmt.toStringAsFixed(0)}',
+                              style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              '  •  ',
+                              style: TextStyle(color: isDark ? Colors.grey.shade500 : Colors.grey.shade400),
+                            ),
+                            Text(
+                              'Online: ₹${onlineAmt.toStringAsFixed(0)}',
+                              style: TextStyle(color: Colors.blue.shade700, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        )
+                      : const Text(
+                          'Tap to open daily cash & online register',
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w500),
+                        ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.primary, size: 15),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNoPeriodRecordsBanner() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -3764,6 +3882,15 @@ class DashboardScreenState extends State<DashboardScreen> {
           icon: Icons.verified_user_rounded,
           color: AppColors.secondary,
           onTap: () => NavUtils.pushNamed(context, AppRoutes.warranties),
+        ),
+        const SizedBox(height: 10),
+        _buildModuleCard(
+          title: 'Cash & Money Register',
+          desc: 'Daily opening & closing cash, online collection & day book',
+          icon: Icons.point_of_sale_rounded,
+          color: const Color(0xFF0D9488),
+          isNew: true,
+          onTap: () => NavUtils.pushNamed(context, AppRoutes.cashRegister),
         ),
         const SizedBox(height: 10),
         _buildModuleCard(

@@ -27,6 +27,7 @@ class UsedMobile {
 
   final String brand;
   final String model;
+  final String deviceType; // mobile, laptop, tablet, smartwatch, other
   final String imei1;
   final String? imei2;
   final String? serialNumber;
@@ -103,6 +104,7 @@ class UsedMobile {
     this.originalBillPhotoPath,
     required this.brand,
     required this.model,
+    this.deviceType = 'mobile',
     required this.imei1,
     this.imei2,
     this.serialNumber,
@@ -228,6 +230,9 @@ class UsedMobile {
       originalBillPhotoPath: json['original_bill_photo']?.toString(),
       brand: json['brand']?.toString() ?? '',
       model: json['model']?.toString() ?? '',
+      deviceType: (json['device_type']?.toString() ?? '').trim().isNotEmpty
+          ? json['device_type'].toString().trim().toLowerCase()
+          : 'mobile',
       imei1: json['imei1']?.toString() ?? '',
       imei2: json['imei2']?.toString(),
       serialNumber: json['serial_number']?.toString(),
@@ -313,6 +318,7 @@ class UsedMobile {
       'original_bill_photo': originalBillPhotoPath,
       'brand': brand,
       'model': model,
+      'device_type': deviceType,
       'imei1': imei1,
       'imei2': imei2,
       'serial_number': serialNumber,

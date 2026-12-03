@@ -249,6 +249,7 @@ class RepairRepository {
   /// Add a part used in repair
   Future<ApiResponse<Repair>> addPart({
     required int repairId,
+    int? inventoryItemId,
     required String partName,
     int quantity = 1,
     double? costPrice,
@@ -256,6 +257,7 @@ class RepairRepository {
     String? notes,
   }) async {
     final body = {
+      if (inventoryItemId != null) 'inventory_item_id': inventoryItemId,
       'part_name': partName,
       'quantity': quantity,
       if (costPrice != null) 'cost_price': costPrice,
@@ -280,6 +282,7 @@ class RepairRepository {
   /// Update an existing repair part
   Future<ApiResponse<Repair>> updatePart({
     required int partId,
+    int? inventoryItemId,
     required String partName,
     int quantity = 1,
     double? costPrice,
@@ -287,6 +290,7 @@ class RepairRepository {
     String? notes,
   }) async {
     final body = {
+      'inventory_item_id': inventoryItemId,
       'part_name': partName,
       'quantity': quantity,
       'cost_price': costPrice,

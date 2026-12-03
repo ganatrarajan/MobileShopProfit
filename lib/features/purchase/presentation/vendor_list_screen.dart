@@ -437,11 +437,29 @@ class VendorListScreenState extends State<VendorListScreen> {
                               subtitle: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Mobile: ${v.phone}',
+                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                                  ),
                                   const SizedBox(height: 2),
-                                  Text('${v.phone}     Total Purchased: \u20B9${v.totalPurchase.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                  Text(
+                                    'Purchased: \u20B9${v.totalPurchase.toStringAsFixed(0)}',
+                                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                  ),
+                                  if (v.openingBalance > 0) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Opening Bal: \u20B9${v.openingBalance.toStringAsFixed(0)}',
+                                      style: TextStyle(fontSize: 11.5, color: Colors.amber.shade900, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
                                   if (addedDate != null) ...[
                                     const SizedBox(height: 2),
-                                    Text('Added: $addedDate', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    Text(
+                                      'Added: $addedDate',
+                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                    ),
                                   ],
                                 ],
                               ),

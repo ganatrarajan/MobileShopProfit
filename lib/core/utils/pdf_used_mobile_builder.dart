@@ -293,7 +293,7 @@ class PdfUsedMobileBuilder {
                           decoration: pw.BoxDecoration(color: tableHeaderBg),
                           children: [
                             pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('Item Description', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
-                            pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('Primary IMEI 1', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                            pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('IMEI / Serial No.', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                             pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('Condition', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                             pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text('Amount Paid', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                           ],
@@ -313,6 +313,8 @@ class PdfUsedMobileBuilder {
                                     ),
                                   if (mobile.imei2 != null && mobile.imei2!.trim().isNotEmpty)
                                     pw.Text('IMEI 2: ${mobile.imei2}', style: pw.TextStyle(fontSize: 8, color: textMuted)),
+                                  if (mobile.serialNumber != null && mobile.serialNumber!.trim().isNotEmpty)
+                                    pw.Text('Serial No.: ${mobile.serialNumber}', style: pw.TextStyle(fontSize: 8, color: textMuted)),
                                   if (mobile.accessoriesIncluded.isNotEmpty)
                                     pw.Text(
                                       'Accessories: ${mobile.accessoriesIncluded.join(', ')}',
@@ -323,9 +325,20 @@ class PdfUsedMobileBuilder {
                             ),
                             pw.Padding(
                               padding: const pw.EdgeInsets.all(5),
-                              child: pw.Text(
-                                mobile.imei1,
-                                style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: headerNavy),
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  if (mobile.imei1.trim().isNotEmpty)
+                                    pw.Text(
+                                      mobile.imei1,
+                                      style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: headerNavy),
+                                    ),
+                                  if (mobile.serialNumber != null && mobile.serialNumber!.trim().isNotEmpty)
+                                    pw.Text(
+                                      'S/N: ${mobile.serialNumber}',
+                                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: textMuted),
+                                    ),
+                                ],
                               ),
                             ),
                             pw.Padding(
@@ -631,7 +644,7 @@ class PdfUsedMobileBuilder {
                       decoration: pw.BoxDecoration(color: tableHeaderBg),
                       children: [
                         pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Item & Specifications', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('IMEI 1 & 2', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                        pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('IMEI / Serial No.', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                         pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Testing Warranty', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                         pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Amount (Rs.)', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
                       ],
@@ -662,9 +675,12 @@ class PdfUsedMobileBuilder {
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
-                              pw.Text(mobile.imei1, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                              if (mobile.imei1.trim().isNotEmpty)
+                                pw.Text(mobile.imei1, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
                               if (mobile.imei2 != null && mobile.imei2!.trim().isNotEmpty)
                                 pw.Text('2: ${mobile.imei2}', style: pw.TextStyle(fontSize: 8, color: textMuted)),
+                              if (mobile.serialNumber != null && mobile.serialNumber!.trim().isNotEmpty)
+                                pw.Text('S/N: ${mobile.serialNumber}', style: pw.TextStyle(fontSize: 8, color: textMuted)),
                             ],
                           ),
                         ),
@@ -1058,7 +1074,7 @@ class PdfUsedMobileBuilder {
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Ref #', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Date', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Device & Specs', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
-                    pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('IMEI 1', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
+                    pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('IMEI / Serial', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Seller / Phone', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy))),
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Cost (INR)', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy), textAlign: pw.TextAlign.right)),
                     pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text('Status', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy), textAlign: pw.TextAlign.center)),
@@ -1078,7 +1094,16 @@ class PdfUsedMobileBuilder {
                       pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text(m.purchaseRefNumber, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold))),
                       pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text(DateHelper.formatDate(m.purchaseDate.toIso8601String()), style: const pw.TextStyle(fontSize: 7))),
                       pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text('${m.brand} ${m.model} ${specs.isNotEmpty ? "($specs)" : ""}', style: const pw.TextStyle(fontSize: 7.5))),
-                      pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text(m.imei1, style: const pw.TextStyle(fontSize: 7))),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(4.5),
+                        child: pw.Text(
+                          [
+                            if (m.imei1.trim().isNotEmpty) m.imei1,
+                            if (m.serialNumber != null && m.serialNumber!.trim().isNotEmpty) 'S/N: ${m.serialNumber}',
+                          ].join('\n'),
+                          style: const pw.TextStyle(fontSize: 7),
+                        ),
+                      ),
                       pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text('${m.sellerName}\n${m.sellerPhone}', style: const pw.TextStyle(fontSize: 7))),
                       pw.Padding(padding: const pw.EdgeInsets.all(4.5), child: pw.Text(m.purchasePrice.toStringAsFixed(2), style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold), textAlign: pw.TextAlign.right)),
                       pw.Padding(

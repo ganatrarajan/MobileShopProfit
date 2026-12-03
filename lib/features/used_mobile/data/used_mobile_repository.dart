@@ -26,9 +26,11 @@ class UsedMobileRepository {
   /// Fetch list of used mobiles with optional filters, search, and lifetime KPIs
   Future<UsedMobileListResponse> getUsedMobiles({
     String? status,
+    String? deviceType,
     String? search,
     String? dateFrom,
     String? dateTo,
+    String? sort,
     int page = 1,
     int? perPage,
   }) async {
@@ -42,6 +44,9 @@ class UsedMobileRepository {
     if (status != null && status.isNotEmpty && status != 'all') {
       query['status'] = status;
     }
+    if (deviceType != null && deviceType.isNotEmpty && deviceType != 'all') {
+      query['device_type'] = deviceType;
+    }
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
@@ -50,6 +55,9 @@ class UsedMobileRepository {
     }
     if (dateTo != null && dateTo.isNotEmpty) {
       query['date_to'] = dateTo;
+    }
+    if (sort != null && sort.isNotEmpty) {
+      query['sort'] = sort;
     }
 
     final response = await _client.get<List<UsedMobile>>(

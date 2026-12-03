@@ -55,4 +55,10 @@ class ApiEndpoints {
   static const String securityPinUpdate = '/security-pin/update';
   static const String securityPinForgot = '/security-pin/forgot';
   static const String securityPinVerify = '/security-pin/verify';
+  static const String cashRegisterSummary = '/cash-register/summary';
+  static const String cashRegisterOpen = '/cash-register/open';
+  static const String cashRegisterTransactions = '/cash-register/transactions';
+  static const String cashRegisterClose = '/cash-register/close';
+  static const String cashRegisterReopen = '/cash-register/reopen';
+  static const String cashRegisterHistory = '/cash-register/history';
 }

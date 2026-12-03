@@ -126,6 +126,7 @@ class PurchaseRepository {
     String? address,
     String? gstNumber,
     String? notes,
+    double openingBalance = 0.0,
   }) async {
     final body = {
       'name': name,
@@ -134,6 +135,7 @@ class PurchaseRepository {
       if (address != null && address.isNotEmpty) 'address': address,
       if (gstNumber != null && gstNumber.isNotEmpty) 'gst_number': gstNumber,
       if (notes != null && notes.isNotEmpty) 'notes': notes,
+      'opening_balance': openingBalance,
     };
 
     final response = await _apiClient.post(ApiEndpoints.vendors, body: body);
@@ -177,6 +179,7 @@ class PurchaseRepository {
     String? address,
     String? gstNumber,
     String? notes,
+    double? openingBalance,
   }) async {
     final body = <String, dynamic>{
       if (name != null) 'name': name,
@@ -185,6 +188,7 @@ class PurchaseRepository {
       if (address != null) 'address': address,
       if (gstNumber != null) 'gst_number': gstNumber,
       if (notes != null) 'notes': notes,
+      if (openingBalance != null) 'opening_balance': openingBalance,
     };
 
     final response = await _apiClient.put('${ApiEndpoints.vendors}/$id', body: body);
@@ -198,6 +202,35 @@ class PurchaseRepository {
         final vendor = Vendor.fromJson(vendorMap);
         return ApiResponse<Vendor>(success: true, message: response.message, data: vendor);
       }
+    }
+
+    return ApiResponse<Vendor>(success: false, message: response.message);
+  }
+
+  Future<ApiResponse<Vendor>> adjustVendorBalance({
+    required int vendorId,
+    required String type, // add_due, reduce_due, set
+    required double amount,
+    String? notes,
+  }) async {
+    final response = await _apiClient.post(
+      '${ApiEndpoints.vendors}/$vendorId/adjust-balance',
+      body: {
+        'type': type,
+        'amount': amount,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      },
+    );
+
+    if (response.success) {
+      final dynamic rawData = response.data ?? response.rawJson?['data'];
+      if (rawData != null) {
+        final Map<String, dynamic> vendorMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+            ? Map<String, dynamic>.from(rawData['data'])
+            : Map<String, dynamic>.from(rawData as Map);
+        return ApiResponse<Vendor>(success: true, message: response.message, data: Vendor.fromJson(vendorMap));
+      }
+      return ApiResponse<Vendor>(success: true, message: response.message);
     }
 
     return ApiResponse<Vendor>(success: false, message: response.message);

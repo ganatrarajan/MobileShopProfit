@@ -285,6 +285,14 @@ class DashboardDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.point_of_sale_rounded, color: Colors.teal),
+            title: const Text('Cash & Money Register', style: textStyle),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, AppRoutes.cashRegister);
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.analytics_rounded, color: Colors.indigo),
             title: const Text('Reports Hub', style: textStyle),
             onTap: () {

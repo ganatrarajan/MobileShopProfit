@@ -31,6 +31,7 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
   late TextEditingController _addressController;
   late TextEditingController _gstController;
   late TextEditingController _notesController;
+  late TextEditingController _openingBalanceController;
 
   final PurchaseRepository _repository = PurchaseRepository();
   bool _isLoading = false;
@@ -47,6 +48,9 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
     _addressController = TextEditingController(text: v?.address ?? '');
     _gstController = TextEditingController(text: v?.gstNumber ?? '');
     _notesController = TextEditingController(text: v?.notes ?? '');
+    _openingBalanceController = TextEditingController(
+      text: (v != null && v.openingBalance != 0) ? v.openingBalance.toStringAsFixed(2) : '',
+    );
   }
 
   @override
@@ -57,6 +61,7 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
     _addressController.dispose();
     _gstController.dispose();
     _notesController.dispose();
+    _openingBalanceController.dispose();
     super.dispose();
   }
 
@@ -64,6 +69,7 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
+    final openingBal = double.tryParse(_openingBalanceController.text.trim()) ?? 0.0;
 
     if (_isEditing) {
       final response = await _repository.updateVendor(
@@ -106,6 +112,7 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
         address: _addressController.text.trim(),
         gstNumber: _gstController.text.trim(),
         notes: _notesController.text.trim(),
+        openingBalance: openingBal,
       );
 
       if (mounted) setState(() => _isLoading = false);
@@ -216,6 +223,15 @@ class _QuickAddVendorModalState extends State<QuickAddVendorModal> {
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
+              if (!_isEditing) ...[
+                CustomTextField(
+                  controller: _openingBalanceController,
+                  label: 'Opening Balance / Previous Due (₹)',
+                  hint: 'e.g. 5000 (outstanding payable before app)',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
+                const SizedBox(height: 12),
+              ],
               CustomTextField(
                 controller: _notesController,
                 label: 'Notes (Optional)',
