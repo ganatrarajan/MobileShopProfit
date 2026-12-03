@@ -66,6 +66,14 @@ class InventoryItemController extends Controller
             }
         }
 
+        // Filter by added date range
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
         // Calculate summary metrics for the shop
         $totalItems = InventoryItem::forShop($shopId)->where('is_active', true)->count();
         $lowStockCount = InventoryItem::forShop($shopId)->where('is_active', true)->whereRaw('current_stock <= minimum_stock AND current_stock > 0')->count();
@@ -96,6 +104,9 @@ class InventoryItemController extends Controller
                 break;
             case 'stock_low':
                 $query->orderBy('current_stock', 'asc');
+                break;
+            case 'recently_updated':
+                $query->orderBy('updated_at', 'desc')->orderBy('id', 'desc');
                 break;
             case 'newest':
             default:

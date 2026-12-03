@@ -5055,24 +5055,74 @@
         }
 
         // 15. INVENTORY STOCK VIEW
-        async function loadInventoryView(page = 1, search = '', shopId = '', lowStock = false, outOfStock = false) {
+        let inventoryState = {
+            page: 1,
+            search: '',
+            shopId: '',
+            category: '',
+            stockStatus: '',
+            dateFrom: '',
+            dateTo: '',
+            sort: 'newest',
+            perPage: 25
+        };
+
+        function updateInventoryFilter(patch, resetPage = true) {
+            inventoryState = { ...inventoryState, ...patch };
+            if (resetPage) inventoryState.page = 1;
+            loadInventoryView(inventoryState.page);
+        }
+
+        function resetInventoryFilters() {
+            inventoryState = {
+                page: 1,
+                search: '',
+                shopId: '',
+                category: '',
+                stockStatus: '',
+                dateFrom: '',
+                dateTo: '',
+                sort: 'newest',
+                perPage: 25
+            };
+            loadInventoryView(1);
+        }
+
+        async function loadInventoryView(page = 1) {
+            inventoryState.page = page;
             const content = getContentContainer();
             content.innerHTML = '<div style="padding:20px; color:#64748b;">Loading inventory stock...</div>';
 
-            const query = `/inventory?page=${page}&search=${encodeURIComponent(search)}&shop_id=${shopId}&low_stock=${lowStock ? 1 : 0}&out_of_stock=${outOfStock ? 1 : 0}`;
-            const res = await apiFetch(query);
+            const params = new URLSearchParams({
+                page: inventoryState.page,
+                search: inventoryState.search,
+                shop_id: inventoryState.shopId,
+                category: inventoryState.category,
+                stock_status: inventoryState.stockStatus,
+                date_from: inventoryState.dateFrom,
+                date_to: inventoryState.dateTo,
+                sort: inventoryState.sort,
+                per_page: inventoryState.perPage
+            });
+
+            const [res, shopsOptions] = await Promise.all([
+                apiFetch(`/inventory?${params.toString()}`),
+                getShopsDropdownOptions(inventoryState.shopId)
+            ]);
             if (!res || !res.success) return;
 
             const pageData = res.data;
             const items = pageData.data || [];
-            const sum = pageData.summary || { total_items_count: 0, low_stock_count: 0, out_of_stock_count: 0, total_stock_value: 0, total_selling_value: 0 };
-            const shopsOptions = await getShopsDropdownOptions(shopId);
+            const categories = pageData.categories || [];
+            const sum = pageData.summary || { total_items_count: 0, total_units_count: 0, low_stock_count: 0, out_of_stock_count: 0, total_stock_value: 0, total_selling_value: 0 };
+            const hasFilters = inventoryState.search || inventoryState.shopId || inventoryState.category || inventoryState.stockStatus || inventoryState.dateFrom || inventoryState.dateTo || inventoryState.sort !== 'newest';
 
             content.innerHTML = `
                 <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
                     <div class="metric-card">
                         <div class="metric-title">Total Stock Items</div>
                         <div class="metric-value">${sum.total_items_count}</div>
+                        <div class="metric-sub">${(sum.total_units_count || 0).toLocaleString()} total units in stock</div>
                     </div>
                     <div class="metric-card">
                         <div class="metric-title">Stock Purchase Value</div>
@@ -5090,23 +5140,49 @@
                 </div>
 
                 <div class="card-table">
-                    <div class="table-toolbar">
-                        <div style="display:flex; gap:10px; flex:1; min-width:280px;">
-                            <div class="search-box" style="flex:1;">
-                                <input type="text" id="inventory-search-input" placeholder="Search item name, SKU, brand, model, shop..." value="${search}" oninput="debounceSearch(() => loadInventoryView(1, document.getElementById('inventory-search-input').value, '${shopId}', ${lowStock}, ${outOfStock}))">
-                            </div>
-                        </div>
+                    <div class="table-toolbar" style="flex-direction:column; align-items:stretch; gap:10px;">
                         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                            <select class="filter-select" onchange="loadInventoryView(1, '${search}', this.value, ${lowStock}, ${outOfStock})">
+                            <div class="search-box" style="flex:1; min-width:240px;">
+                                <input type="text" id="inventory-search-input" placeholder="Search item name, SKU, brand, model, shop..." value="${inventoryState.search}" oninput="debounceSearch(() => updateInventoryFilter({ search: document.getElementById('inventory-search-input').value }))">
+                            </div>
+                            <select class="filter-select" onchange="updateInventoryFilter({ shopId: this.value, category: '' })">
                                 ${shopsOptions}
                             </select>
-                            <label style="font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer;">
-                                <input type="checkbox" ${lowStock ? 'checked' : ''} onchange="loadInventoryView(1, '${search}', '${shopId}', this.checked, ${outOfStock})"> Low Stock Only
-                            </label>
-                            <label style="font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer;">
-                                <input type="checkbox" ${outOfStock ? 'checked' : ''} onchange="loadInventoryView(1, '${search}', '${shopId}', ${lowStock}, this.checked)"> Out of Stock Only
-                            </label>
-                            ${(search || shopId || lowStock || outOfStock) ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="loadInventoryView(1, '', '', false, false)">Clear Filters</button>` : ''}
+                            <select class="filter-select" onchange="updateInventoryFilter({ category: this.value })">
+                                <option value="">Category: All</option>
+                                ${categories.map(c => `<option value="${c}" ${inventoryState.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                            </select>
+                            <select class="filter-select" onchange="updateInventoryFilter({ stockStatus: this.value })">
+                                <option value="">Stock Status: All</option>
+                                <option value="in_stock" ${inventoryState.stockStatus === 'in_stock' ? 'selected' : ''}>In Stock</option>
+                                <option value="low_stock" ${inventoryState.stockStatus === 'low_stock' ? 'selected' : ''}>Low Stock Only</option>
+                                <option value="out_of_stock" ${inventoryState.stockStatus === 'out_of_stock' ? 'selected' : ''}>Out of Stock Only</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+                            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                                <input type="date" class="filter-select" value="${inventoryState.dateFrom}" title="Added From Date" onchange="updateInventoryFilter({ dateFrom: this.value })">
+                                <input type="date" class="filter-select" value="${inventoryState.dateTo}" title="Added To Date" onchange="updateInventoryFilter({ dateTo: this.value })">
+                                <select class="filter-select" onchange="updateInventoryFilter({ sort: this.value })">
+                                    <option value="newest" ${inventoryState.sort === 'newest' ? 'selected' : ''}>Sort: Recently Added First</option>
+                                    <option value="recently_updated" ${inventoryState.sort === 'recently_updated' ? 'selected' : ''}>Sort: Recently Updated</option>
+                                    <option value="oldest" ${inventoryState.sort === 'oldest' ? 'selected' : ''}>Sort: Oldest Added</option>
+                                    <option value="stock_desc" ${inventoryState.sort === 'stock_desc' ? 'selected' : ''}>Sort: Highest Stock</option>
+                                    <option value="stock_asc" ${inventoryState.sort === 'stock_asc' ? 'selected' : ''}>Sort: Lowest Stock</option>
+                                    <option value="price_desc" ${inventoryState.sort === 'price_desc' ? 'selected' : ''}>Sort: Highest Selling Price</option>
+                                    <option value="price_asc" ${inventoryState.sort === 'price_asc' ? 'selected' : ''}>Sort: Lowest Selling Price</option>
+                                </select>
+                                <select class="filter-select" onchange="updateInventoryFilter({ perPage: Number(this.value) })">
+                                    <option value="15" ${inventoryState.perPage === 15 ? 'selected' : ''}>Show 15 / page</option>
+                                    <option value="25" ${inventoryState.perPage === 25 ? 'selected' : ''}>Show 25 / page</option>
+                                    <option value="50" ${inventoryState.perPage === 50 ? 'selected' : ''}>Show 50 / page</option>
+                                    <option value="100" ${inventoryState.perPage === 100 ? 'selected' : ''}>Show 100 / page</option>
+                                </select>
+                                ${hasFilters ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="resetInventoryFilters()">Clear Filters</button>` : ''}
+                            </div>
+                            <div style="font-size:12px; color:#64748b;">
+                                Showing <strong>${pageData.from || 0}–${pageData.to || 0}</strong> of <strong>${pageData.total || 0}</strong> items
+                            </div>
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -5116,7 +5192,8 @@
                                 <th>Item Name</th>
                                 <th>Shop Name</th>
                                 <th>SKU / Category</th>
-                                <th>Brand & Model</th>
+                                <th>Brand &amp; Model</th>
+                                <th>Added Date</th>
                                 <th>Current Stock</th>
                                 <th>Min Stock</th>
                                 <th>Cost Price</th>
@@ -5125,17 +5202,18 @@
                             </tr>
                         </thead>
                         <tbody>
-                            ${items.length === 0 ? `<tr><td colspan="9" style="text-align:center; padding:30px; color:#94a3b8;">No inventory items found matching criteria.</td></tr>` : ''}
+                            ${items.length === 0 ? `<tr><td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">No inventory items found matching criteria.</td></tr>` : ''}
                             ${items.map(i => {
                                 const isLow = i.current_stock <= i.minimum_stock && i.current_stock > 0;
                                 const isOut = i.current_stock <= 0;
                                 const stBadge = isOut ? 'badge-inactive' : (isLow ? 'badge-trial' : 'badge-active');
                                 return `
                                 <tr>
-                                    <td><strong>${i.name}</strong></td>
+                                    <td><strong>${i.name}</strong>${i.item_type ? `<br><span style="font-size:11px; color:#64748b; text-transform:uppercase;">${String(i.item_type).replace('_', ' ')}</span>` : ''}</td>
                                     <td>${i.shop ? i.shop.name : 'Shop #' + i.shop_id}</td>
                                     <td><code style="font-size:12px;">${i.sku || '—'}</code><br><span style="font-size:11px; color:#64748b;">${i.category || 'General'}</span></td>
                                     <td>${i.brand || '—'} ${i.model || ''}</td>
+                                    <td><span style="font-size:12px;">${formatDate(i.created_at, true)}</span></td>
                                     <td><span class="badge ${stBadge}">${i.current_stock} ${i.unit || 'pcs'}</span></td>
                                     <td>${i.minimum_stock || 0}</td>
                                     <td>₹${parseFloat(i.purchase_price).toFixed(2)}</td>
@@ -5147,7 +5225,7 @@
                         </tbody>
                     </table>
                     </div>
-                    ${renderPagination(pageData, 'loadInventoryView', search, shopId, lowStock, outOfStock)}
+                    ${renderPagination(pageData, 'loadInventoryView')}
                 </div>
             `;
         }
