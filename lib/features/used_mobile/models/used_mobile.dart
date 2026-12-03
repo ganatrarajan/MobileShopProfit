@@ -23,6 +23,7 @@ class UsedMobile {
   final String? idProofNumber;
   final String? idProofImagePath;
   final String? idProofBackImagePath;
+  final String? originalBillPhotoPath;
 
   final String brand;
   final String model;
@@ -99,6 +100,7 @@ class UsedMobile {
     this.idProofNumber,
     this.idProofImagePath,
     this.idProofBackImagePath,
+    this.originalBillPhotoPath,
     required this.brand,
     required this.model,
     required this.imei1,
@@ -223,6 +225,7 @@ class UsedMobile {
       idProofNumber: json['id_proof_number']?.toString(),
       idProofImagePath: (json['id_proof_photo'] ?? json['id_proof_image_path'])?.toString(),
       idProofBackImagePath: (json['id_proof_back_photo'] ?? json['id_proof_back_image_path'])?.toString(),
+      originalBillPhotoPath: json['original_bill_photo']?.toString(),
       brand: json['brand']?.toString() ?? '',
       model: json['model']?.toString() ?? '',
       imei1: json['imei1']?.toString() ?? '',
@@ -307,6 +310,7 @@ class UsedMobile {
       'id_proof_image_path': idProofImagePath,
       'id_proof_back_photo': idProofBackImagePath,
       'id_proof_back_image_path': idProofBackImagePath,
+      'original_bill_photo': originalBillPhotoPath,
       'brand': brand,
       'model': model,
       'imei1': imei1,

@@ -28,10 +28,15 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
 
   final PurchaseRepository _repository = PurchaseRepository();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   Timer? _debounceTimer;
 
   List<Purchase> _purchases = [];
   bool _isLoading = false;
+  bool _isLoadingMore = false;
+  int _currentPage = 1;
+  int _lastPage = 1;
+  int _totalCount = 0;
   String _paymentStatusFilter = 'all';
 
   // Date Filtering state
@@ -60,6 +65,17 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
+        !_isLoading &&
+        !_isLoadingMore &&
+        _currentPage < _lastPage) {
+      _loadMorePurchases();
+    }
   }
 
   @override
@@ -112,6 +128,7 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
     _debounceTimer?.cancel();
     _tabController.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -244,13 +261,18 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
   }
 
   Future<void> fetchPurchases() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _currentPage = 1;
+    });
 
     final response = await _repository.getPurchases(
       search: _searchController.text.trim(),
       paymentStatus: _paymentStatusFilter == 'all' ? null : _paymentStatusFilter,
       dateFrom: _dateFrom,
       dateTo: _dateTo,
+      page: 1,
+      perPage: 20,
     );
 
     if (mounted) {
@@ -263,6 +285,36 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
           _totalAmount = res.totalAmount;
           _totalPaid = res.totalPaid;
           _totalOutstanding = res.totalOutstanding;
+          _currentPage = res.currentPage;
+          _lastPage = res.lastPage;
+          _totalCount = res.totalCount;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMorePurchases() async {
+    if (_isLoadingMore || _currentPage >= _lastPage) return;
+    setState(() => _isLoadingMore = true);
+
+    final response = await _repository.getPurchases(
+      search: _searchController.text.trim(),
+      paymentStatus: _paymentStatusFilter == 'all' ? null : _paymentStatusFilter,
+      dateFrom: _dateFrom,
+      dateTo: _dateTo,
+      page: _currentPage + 1,
+      perPage: 20,
+    );
+
+    if (mounted) {
+      setState(() => _isLoadingMore = false);
+      if (response.success && response.data != null) {
+        final res = response.data!;
+        setState(() {
+          _purchases.addAll(res.purchases);
+          _currentPage = res.currentPage;
+          _lastPage = res.lastPage;
+          _totalCount = res.totalCount;
         });
       }
     }
@@ -599,9 +651,33 @@ class PurchaseListScreenState extends State<PurchaseListScreen>
                   : RefreshIndicator(
                       onRefresh: fetchPurchases,
                       child: ListView.builder(
+                        controller: _scrollController,
                         padding: const EdgeInsets.all(12),
-                        itemCount: _purchases.length,
+                        itemCount: _purchases.length + 1,
                         itemBuilder: (context, index) {
+                          if (index == _purchases.length) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Showing ${_purchases.length} of $_totalCount purchases',
+                                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                  ),
+                                  if (_currentPage < _lastPage) ...[
+                                    const SizedBox(height: 8),
+                                    _isLoadingMore
+                                        ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                                        : OutlinedButton.icon(
+                                            onPressed: _loadMorePurchases,
+                                            icon: const Icon(Icons.expand_more_rounded, size: 18),
+                                            label: const Text('Load More Purchases'),
+                                          ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          }
                           final p = _purchases[index];
                           final formattedDate = DateHelper.formatDate(p.purchaseDate.toIso8601String());
                           final itemsSummary = p.items.isNotEmpty

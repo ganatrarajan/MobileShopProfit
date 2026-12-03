@@ -822,6 +822,7 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
   Widget _buildSellerCard(bool isDark) {
     final hasFront = _mobile.idProofImagePath != null && _mobile.idProofImagePath!.isNotEmpty;
     final hasBack = _mobile.idProofBackImagePath != null && _mobile.idProofBackImagePath!.isNotEmpty;
+    final hasBill = _mobile.originalBillPhotoPath != null && _mobile.originalBillPhotoPath!.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -905,6 +906,20 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (hasBill) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Original Phone Bill (Tap to Zoom):',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 8),
+            _buildDocPhotoThumb(
+              title: 'Original Bill',
+              imageUrl: _mobile.originalBillPhotoPath!,
+              isDark: isDark,
             ),
             const SizedBox(height: 8),
           ],

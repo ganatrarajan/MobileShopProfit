@@ -447,12 +447,18 @@ class _QuickAddDeviceModalState extends State<QuickAddDeviceModal> {
       _errorMessage = null;
     });
     try {
+      final rawIdentifier = _imeiController.text.trim();
+      final isNumeric15 = RegExp(r'^\d{15}$').hasMatch(rawIdentifier);
+      final bool saveAsImei = rawIdentifier.isNotEmpty &&
+          (_deviceType == 'Mobile' || (_deviceType == 'Tablet' && isNumeric15));
+
       final response = await _deviceRepository.createDevice(
         customerId: _selectedCustomerId!,
         deviceType: _deviceType,
         brand: _brandController.text.trim(),
         model: _modelController.text.trim(),
-        imei1: _imeiController.text.trim().isEmpty ? null : _imeiController.text.trim(),
+        imei1: saveAsImei ? rawIdentifier : null,
+        serialNumber: (!saveAsImei && rawIdentifier.isNotEmpty) ? rawIdentifier : null,
         color: _colorController.text.trim().isEmpty ? null : _colorController.text.trim(),
       );
 
@@ -477,7 +483,8 @@ class _QuickAddDeviceModalState extends State<QuickAddDeviceModal> {
             deviceType: _deviceType,
             brand: _brandController.text.trim(),
             model: _modelController.text.trim(),
-            imei1: _imeiController.text.trim(),
+            imei1: saveAsImei ? rawIdentifier : null,
+            serialNumber: (!saveAsImei && rawIdentifier.isNotEmpty) ? rawIdentifier : null,
             color: _colorController.text.trim(),
           );
 
@@ -851,13 +858,19 @@ class _QuickAddDeviceModalState extends State<QuickAddDeviceModal> {
               const SizedBox(height: 14),
 
               CustomTextField(
-                label: 'IMEI / Serial Number (Optional)',
-                hint: 'e.g. 864201948102931 (15 numeric digits)',
+                label: _deviceType == 'Mobile'
+                    ? 'IMEI 1 (Optional)'
+                    : (_deviceType == 'Tablet'
+                        ? 'IMEI / Serial Number (Optional)'
+                        : 'Serial Number (Optional)'),
+                hint: _deviceType == 'Mobile'
+                    ? 'e.g. 864201948102931 (15 numeric digits)'
+                    : 'e.g. C02Z1234LVDQ (Alphanumeric)',
                 controller: _imeiController,
-                keyboardType: TextInputType.number,
+                keyboardType: _deviceType == 'Mobile' ? TextInputType.number : TextInputType.text,
                 prefixIcon: Icons.qr_code,
                 validator: (val) {
-                  if (val != null && val.trim().isNotEmpty) {
+                  if (val != null && val.trim().isNotEmpty && _deviceType == 'Mobile') {
                     final isNumeric15 = RegExp(r'^\d{15}$').hasMatch(val.trim());
                     if (!isNumeric15) {
                       return 'IMEI 1 must be exactly 15 numeric digits';

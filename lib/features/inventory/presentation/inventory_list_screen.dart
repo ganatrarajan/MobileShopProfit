@@ -26,15 +26,25 @@ class InventoryListScreenState extends State<InventoryListScreen> {
   void fetchInventory() => _fetchInventory();
   final InventoryRepository _inventoryRepository = InventoryRepository();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   Timer? _debounceTimer;
 
   List<InventoryItem> _items = [];
   InventoryMetrics? _metrics;
   bool _isLoading = true;
+  bool _isLoadingMore = false;
   String? _errorMessage;
+
+  int _currentPage = 1;
+  int _lastPage = 1;
+  int _totalItems = 0;
 
   String _selectedType = 'all'; // all, mobile, spare_part, accessory, other
   String _selectedStockStatus = 'all'; // all, in_stock, low_stock, out_of_stock
+  String _selectedSort = 'newest'; // newest, recently_updated, oldest, stock_high, stock_low, price_high, price_low
+  String _selectedDatePreset = 'all'; // all, today, 7d, this_month, custom
+  String? _dateFrom;
+  String? _dateTo;
 
   final Map<String, String> _typeLabels = {
     'all': 'All Types',
@@ -50,6 +60,16 @@ class InventoryListScreenState extends State<InventoryListScreen> {
     'out_of_stock': 'Out of Stock',
   };
 
+  final Map<String, String> _sortLabels = {
+    'newest': 'Recently Added',
+    'recently_updated': 'Recently Updated',
+    'oldest': 'Oldest Added',
+    'stock_high': 'Stock: High to Low',
+    'stock_low': 'Stock: Low to High',
+    'price_high': 'Price: High to Low',
+    'price_low': 'Price: Low to High',
+  };
+
   bool _hasParsedArgs = false;
   bool _isOwner = true;
 
@@ -60,6 +80,17 @@ class InventoryListScreenState extends State<InventoryListScreen> {
     AuthStorage().isOwner().then((val) {
       if (mounted && _isOwner != val) setState(() => _isOwner = val);
     });
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
+        !_isLoading &&
+        !_isLoadingMore &&
+        _currentPage < _lastPage) {
+      _loadMoreInventory();
+    }
   }
 
     @override
@@ -88,6 +119,7 @@ class InventoryListScreenState extends State<InventoryListScreen> {
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -98,10 +130,150 @@ class InventoryListScreenState extends State<InventoryListScreen> {
     });
   }
 
+  String _formatYmd(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  void _applyDatePreset(String preset, {DateTimeRange? customRange}) {
+    final now = DateTime.now();
+    setState(() {
+      _selectedDatePreset = preset;
+      if (preset == 'today') {
+        _dateFrom = _formatYmd(now);
+        _dateTo = _formatYmd(now);
+      } else if (preset == '7d') {
+        _dateFrom = _formatYmd(now.subtract(const Duration(days: 6)));
+        _dateTo = _formatYmd(now);
+      } else if (preset == 'this_month') {
+        _dateFrom = _formatYmd(DateTime(now.year, now.month, 1));
+        _dateTo = _formatYmd(now);
+      } else if (preset == 'custom' && customRange != null) {
+        _dateFrom = _formatYmd(customRange.start);
+        _dateTo = _formatYmd(customRange.end);
+      } else {
+        _selectedDatePreset = 'all';
+        _dateFrom = null;
+        _dateTo = null;
+      }
+    });
+    _fetchInventory();
+  }
+
+  Future<void> _openFilterSortSheet() async {
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Filter & Sort Stock', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            _selectedSort = 'newest';
+                            _selectedDatePreset = 'all';
+                            _dateFrom = null;
+                            _dateTo = null;
+                            _selectedType = 'all';
+                            _selectedStockStatus = 'all';
+                          });
+                          _fetchInventory();
+                        },
+                        child: const Text('Reset All'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Sort By', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _sortLabels.entries.map((e) {
+                      final selected = _selectedSort == e.key;
+                      return ChoiceChip(
+                        label: Text(e.value),
+                        selected: selected,
+                        selectedColor: AppColors.primary,
+                        labelStyle: TextStyle(color: selected ? Colors.white : AppColors.textPrimary, fontSize: 12),
+                        onSelected: (_) {
+                          Navigator.pop(ctx);
+                          setState(() => _selectedSort = e.key);
+                          _fetchInventory();
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Added Date Filter', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in {
+                        'all': 'All Dates',
+                        'today': 'Today',
+                        '7d': 'Last 7 Days',
+                        'this_month': 'This Month',
+                      }.entries)
+                        ChoiceChip(
+                          label: Text(entry.value),
+                          selected: _selectedDatePreset == entry.key,
+                          selectedColor: AppColors.accent,
+                          labelStyle: TextStyle(color: _selectedDatePreset == entry.key ? Colors.white : AppColors.textPrimary, fontSize: 12),
+                          onSelected: (_) {
+                            Navigator.pop(ctx);
+                            _applyDatePreset(entry.key);
+                          },
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.date_range_rounded, size: 16),
+                        label: Text(_selectedDatePreset == 'custom' && _dateFrom != null ? '$_dateFrom → $_dateTo' : 'Custom Range'),
+                        backgroundColor: _selectedDatePreset == 'custom' ? AppColors.accent.withOpacity(0.15) : null,
+                        onPressed: () async {
+                          final picked = await showDateRangePicker(
+                            context: context,
+                            firstDate: DateTime(2022),
+                            lastDate: DateTime.now().add(const Duration(days: 1)),
+                            initialDateRange: (_dateFrom != null && _dateTo != null)
+                                ? DateTimeRange(start: DateTime.parse(_dateFrom!), end: DateTime.parse(_dateTo!))
+                                : null,
+                          );
+                          if (picked != null && ctx.mounted) {
+                            Navigator.pop(ctx);
+                            _applyDatePreset('custom', customRange: picked);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _fetchInventory() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _currentPage = 1;
     });
 
     try {
@@ -109,6 +281,11 @@ class InventoryListScreenState extends State<InventoryListScreen> {
         search: _searchController.text.trim(),
         itemType: _selectedType,
         stockStatus: _selectedStockStatus,
+        sort: _selectedSort,
+        dateFrom: _dateFrom,
+        dateTo: _dateTo,
+        page: 1,
+        perPage: 20,
       );
 
       if (mounted) {
@@ -116,6 +293,9 @@ class InventoryListScreenState extends State<InventoryListScreen> {
           setState(() {
             _items = response.data!.items;
             _metrics = response.data!.metrics;
+            _currentPage = response.data!.currentPage;
+            _lastPage = response.data!.lastPage;
+            _totalItems = response.data!.total;
             _isLoading = false;
           });
         } else {
@@ -132,6 +312,41 @@ class InventoryListScreenState extends State<InventoryListScreen> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _loadMoreInventory() async {
+    if (_isLoadingMore || _currentPage >= _lastPage) return;
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final nextPage = _currentPage + 1;
+      final response = await _inventoryRepository.getInventory(
+        search: _searchController.text.trim(),
+        itemType: _selectedType,
+        stockStatus: _selectedStockStatus,
+        sort: _selectedSort,
+        dateFrom: _dateFrom,
+        dateTo: _dateTo,
+        page: nextPage,
+        perPage: 20,
+      );
+
+      if (mounted) {
+        if (response.success && response.data != null) {
+          setState(() {
+            _items.addAll(response.data!.items);
+            _currentPage = response.data!.currentPage;
+            _lastPage = response.data!.lastPage;
+            _totalItems = response.data!.total;
+            _isLoadingMore = false;
+          });
+        } else {
+          setState(() => _isLoadingMore = false);
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingMore = false);
     }
   }
 
@@ -220,37 +435,64 @@ class InventoryListScreenState extends State<InventoryListScreen> {
             ),
           ),
 
-        // 2. Search Box
+        // 2. Search Box + Filter/Sort Button
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           color: AppColors.primary,
-          child: TextField(
-            controller: _searchController,
-            onChanged: _onSearchChanged,
-            decoration: InputDecoration(
-              hintText: 'Search Name, SKU, Brand, Model, IMEI...',
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-              prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: AppColors.textMuted),
-                      onPressed: () {
-                        _debounceTimer?.cancel();
-                        _searchController.clear();
-                        _fetchInventory();
-                      },
-                    )
-                  : null,
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Search Name, SKU, Brand, Model, IMEI...',
+                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, color: AppColors.textMuted),
+                            onPressed: () {
+                              _debounceTimer?.cancel();
+                              _searchController.clear();
+                              _fetchInventory();
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: (_selectedDatePreset != 'all' || _selectedSort != 'newest')
+                    ? Colors.amber.shade400
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: _openFilterSortSheet,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: (_selectedDatePreset != 'all' || _selectedSort != 'newest')
+                          ? Colors.black87
+                          : AppColors.primary,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
         // 2.5 Active Context Filter Banner
-        if (_selectedStockStatus != 'all' || _selectedType != 'all')
+        if (_selectedStockStatus != 'all' || _selectedType != 'all' || _selectedDatePreset != 'all' || _selectedSort != 'newest')
           Container(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -265,7 +507,12 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Filtered by: ${_stockStatusLabels[_selectedStockStatus] ?? _selectedStockStatus}${_selectedType != 'all' ? ' • ${_typeLabels[_selectedType]}' : ''}',
+                    [
+                      if (_selectedStockStatus != 'all') _stockStatusLabels[_selectedStockStatus] ?? _selectedStockStatus,
+                      if (_selectedType != 'all') _typeLabels[_selectedType] ?? _selectedType,
+                      if (_selectedDatePreset != 'all') (_dateFrom != null ? '$_dateFrom to $_dateTo' : _selectedDatePreset),
+                      if (_selectedSort != 'newest') 'Sort: ${_sortLabels[_selectedSort] ?? _selectedSort}',
+                    ].join(' • '),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
                   ),
                 ),
@@ -274,6 +521,10 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                     setState(() {
                       _selectedStockStatus = 'all';
                       _selectedType = 'all';
+                      _selectedSort = 'newest';
+                      _selectedDatePreset = 'all';
+                      _dateFrom = null;
+                      _dateTo = null;
                     });
                     _fetchInventory();
                   },
@@ -377,9 +628,37 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                       : RefreshIndicator(
                           onRefresh: _fetchInventory,
                           child: ListView.builder(
+                            controller: _scrollController,
                             padding: const EdgeInsets.all(16),
-                            itemCount: _items.length,
+                            itemCount: _items.length + 1,
                             itemBuilder: (context, index) {
+                              if (index == _items.length) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Showing ${_items.length} of $_totalItems items',
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                      ),
+                                      if (_currentPage < _lastPage) ...[
+                                        const SizedBox(height: 8),
+                                        _isLoadingMore
+                                            ? const SizedBox(
+                                                height: 24,
+                                                width: 24,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : OutlinedButton.icon(
+                                                onPressed: _loadMoreInventory,
+                                                icon: const Icon(Icons.expand_more_rounded, size: 18),
+                                                label: const Text('Load More Stock'),
+                                              ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              }
                               final item = _items[index];
 
                               String statusLabel = 'In Stock';
@@ -428,10 +707,21 @@ class InventoryListScreenState extends State<InventoryListScreen> {
                                       const SizedBox(height: 6),
                                       Row(
                                         children: [
-                                          Text(
-                                            'Type: ${item.itemType.replaceAll('_', ' ').toUpperCase()} • Category: ${item.category}',
-                                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                          Expanded(
+                                            child: Text(
+                                              'Type: ${item.itemType.replaceAll('_', ' ').toUpperCase()} • Category: ${item.category}',
+                                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                            ),
                                           ),
+                                          if (item.createdAt != null && item.createdAt!.isNotEmpty) ...[
+                                            const SizedBox(width: 6),
+                                            Icon(Icons.calendar_today_outlined, size: 11, color: Colors.grey.shade600),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              item.createdAt!,
+                                              style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                       if (item.brand != null || item.model != null || item.sku != null) ...[

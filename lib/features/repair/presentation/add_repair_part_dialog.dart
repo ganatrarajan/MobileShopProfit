@@ -6,9 +6,10 @@ import '../models/repair.dart';
 
 class AddRepairPartDialog extends StatefulWidget {
   final Repair repair;
-  const AddRepairPartDialog({super.key, required this.repair});
+  final RepairPart? part;
+  const AddRepairPartDialog({super.key, required this.repair, this.part});
 
-  static Future<dynamic> show(BuildContext context, {required Repair repair}) {
+  static Future<dynamic> show(BuildContext context, {required Repair repair, RepairPart? part}) {
     return showModalBottomSheet<dynamic>(
       context: context,
       isScrollControlled: true,
@@ -17,7 +18,7 @@ class AddRepairPartDialog extends StatefulWidget {
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(ctx).viewInsets.bottom,
         ),
-        child: AddRepairPartDialog(repair: repair),
+        child: AddRepairPartDialog(repair: repair, part: part),
       ),
     );
   }
@@ -30,16 +31,39 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
   final _repairRepository = RepairRepository();
   final _partNameController = TextEditingController();
   final _qtyController = TextEditingController(text: '1');
+  final _costPriceController = TextEditingController();
   final _sellingPriceController = TextEditingController();
   final _notesController = TextEditingController();
 
   bool _isSubmitting = false;
   String? _errorMessage;
 
+  bool get _isEdit => widget.part != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.part;
+    if (p != null) {
+      _partNameController.text = p.partName;
+      _qtyController.text = p.quantity.toString();
+      if (p.costPrice != null && p.costPrice! > 0) {
+        _costPriceController.text = p.costPrice!.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), '');
+      }
+      if (p.sellingPrice > 0) {
+        _sellingPriceController.text = p.sellingPrice.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), '');
+      }
+      if (p.notes != null && p.notes!.isNotEmpty) {
+        _notesController.text = p.notes!;
+      }
+    }
+  }
+
   @override
   void dispose() {
     _partNameController.dispose();
     _qtyController.dispose();
+    _costPriceController.dispose();
     _sellingPriceController.dispose();
     _notesController.dispose();
     super.dispose();
@@ -53,6 +77,8 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
     }
 
     final qty = int.tryParse(_qtyController.text.trim()) ?? 1;
+    final costPriceText = _costPriceController.text.trim();
+    final double? costPrice = costPriceText.isNotEmpty ? double.tryParse(costPriceText) : null;
     final sellingPrice = double.tryParse(_sellingPriceController.text.trim()) ?? 0.0;
 
     setState(() {
@@ -61,13 +87,23 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
     });
 
     try {
-      final res = await _repairRepository.addPart(
-        repairId: widget.repair.id,
-        partName: name,
-        quantity: qty,
-        sellingPrice: sellingPrice,
-        notes: _notesController.text.trim(),
-      );
+      final res = _isEdit
+          ? await _repairRepository.updatePart(
+              partId: widget.part!.id,
+              partName: name,
+              quantity: qty,
+              costPrice: costPrice,
+              sellingPrice: sellingPrice,
+              notes: _notesController.text.trim(),
+            )
+          : await _repairRepository.addPart(
+              repairId: widget.repair.id,
+              partName: name,
+              quantity: qty,
+              costPrice: costPrice,
+              sellingPrice: sellingPrice,
+              notes: _notesController.text.trim(),
+            );
 
       if (mounted) {
         if (res.success) {
@@ -126,8 +162,8 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
                 child: const Icon(Icons.build_circle_rounded, color: AppColors.primary, size: 20),
               ),
               const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Add Part Used', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(_isEdit ? 'Edit Part Used' : 'Add Part Used', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20, color: Colors.grey),
@@ -152,7 +188,8 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
+              SizedBox(
+                width: 72,
                 child: CustomTextField(
                   label: 'Qty *',
                   hint: '1',
@@ -163,7 +200,16 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
               const SizedBox(width: 8),
               Expanded(
                 child: CustomTextField(
-                  label: 'Charged Price (₹)',
+                  label: 'Purchase Price (₹)',
+                  hint: '0.00',
+                  controller: _costPriceController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CustomTextField(
+                  label: 'Selling Price (₹)',
                   hint: '0.00',
                   controller: _sellingPriceController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -190,7 +236,7 @@ class _AddRepairPartDialogState extends State<AddRepairPartDialog> {
               ),
               child: _isSubmitting
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Text('Add Part to Repair', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  : Text(_isEdit ? 'Update Part' : 'Add Part to Repair', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ),
           ),
         ],

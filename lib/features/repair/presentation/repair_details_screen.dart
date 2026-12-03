@@ -661,6 +661,28 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
     }
   }
 
+  Future<void> _editPart(RepairPart part) async {
+    if (_repair.repairStatus == 'delivered') {
+      AppFeedback.showError(context, error: 'Job Card is Delivered. Cannot edit parts.');
+      return;
+    }
+
+    final result = await AddRepairPartDialog.show(context, repair: _repair, part: part);
+    if (result != null) {
+      if (result is Repair) {
+        setState(() => _repair = result);
+      }
+      if (mounted) {
+        AppFeedback.showSuccess(
+          context,
+          title: 'Part Updated',
+          message: 'Part details updated successfully.',
+        );
+      }
+      _refreshDetails();
+    }
+  }
+
   Future<void> _collectPayment() async {
     final result = await CollectRepairPaymentDialog.show(context, repair: _repair);
     if (result != null) {
@@ -2451,16 +2473,30 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(p.partName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                                                Text('${p.quantity} x ${ProfitVisibilityService().format(p.sellingPrice, decimals: 2)}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                                Text(
+                                                  '${p.quantity} x Selling: ${ProfitVisibilityService().format(p.sellingPrice, decimals: 2)}${(_isOwner && p.costPrice != null && p.costPrice! > 0) ? '  •  Purchase: ${ProfitVisibilityService().format(p.costPrice!, decimals: 2)}' : ''}',
+                                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                                ),
                                               ],
                                             ),
                                           ),
                                           Text(ProfitVisibilityService().format(p.quantity * p.sellingPrice, decimals: 2), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                          if (!isDelivered)
+                                          if (!isDelivered) ...[
                                             IconButton(
+                                              tooltip: 'Edit Part',
+                                              icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              constraints: const BoxConstraints(),
+                                              onPressed: () => _editPart(p),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Delete Part',
                                               icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                                              constraints: const BoxConstraints(),
                                               onPressed: () => _confirmDeletePart(p),
                                             ),
+                                          ],
                                         ],
                                       );
                                     },
@@ -2476,9 +2512,10 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                     // 6. Cost & Payment Summary Card
                     Builder(
                       builder: (ctx) {
-                        final double totalPartsCost = _repair.parts.fold<double>(0.0, (sum, p) => sum + (p.quantity * p.sellingPrice));
+                        final double totalPartsSelling = _repair.partsSellingTotal;
+                        final double totalPartsPurchase = _repair.partsCostTotal;
                         final double techFee = _repair.technicianEarning > 0 ? _repair.technicianEarning : _repair.labourCost;
-                        final double netProfit = _repair.netCost - totalPartsCost - techFee;
+                        final double netProfit = _repair.netCost - totalPartsPurchase - techFee;
 
                         return CustomCard(
                           padding: const EdgeInsets.all(16),
@@ -2490,14 +2527,23 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                               _buildRow('Estimated Repair Cost', '\u20B9 ${_repair.estimatedCost.toStringAsFixed(2)}'),
                               if (_repair.finalCost > 0)
                                 _buildRow('Final Repair Cost', '\u20B9 ${_repair.finalCost.toStringAsFixed(2)}', isBold: true),
-                              if (totalPartsCost > 0)
+                              if (totalPartsSelling > 0)
                                 ValueListenableBuilder<bool>(
                                   valueListenable: ProfitVisibilityService().isHiddenNotifier,
                                   builder: (context, _, __) => _buildRow(
-                                    'Parts Cost Total',
-                                    ProfitVisibilityService().format(totalPartsCost, prefix: '₹ ', decimals: 2),
+                                    'Parts Selling Total',
+                                    ProfitVisibilityService().format(totalPartsSelling, prefix: '₹ ', decimals: 2),
                                     color: AppColors.accent,
                                     isBold: true,
+                                  ),
+                                ),
+                              if (_isOwner && totalPartsPurchase > 0)
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: ProfitVisibilityService().isHiddenNotifier,
+                                  builder: (context, _, __) => _buildRow(
+                                    'Parts Purchase Cost',
+                                    ProfitVisibilityService().format(totalPartsPurchase, prefix: '₹ ', decimals: 2),
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               if (techFee > 0)

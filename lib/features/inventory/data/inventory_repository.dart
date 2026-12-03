@@ -22,18 +22,26 @@ class InventoryResponse {
 class InventoryRepository {
   final ApiClient _apiClient = ApiClient();
 
-  /// Get inventory items with metrics, search, and stock status filters
+  /// Get inventory items with metrics, search, filters, date range, sort, and pagination
   Future<ApiResponse<InventoryResponse>> getInventory({
     String? search,
     String? itemType,
     String? stockStatus,
+    String? sort,
+    String? dateFrom,
+    String? dateTo,
     int page = 1,
+    int perPage = 20,
   }) async {
     final queryParams = <String, String>{
       'page': page.toString(),
+      'per_page': perPage.toString(),
       if (search != null && search.isNotEmpty) 'search': search,
       if (itemType != null && itemType.isNotEmpty && itemType != 'all') 'item_type': itemType,
       if (stockStatus != null && stockStatus.isNotEmpty && stockStatus != 'all') 'stock_status': stockStatus,
+      if (sort != null && sort.isNotEmpty) 'sort': sort,
+      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
+      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
     };
 
     final queryString = Uri(queryParameters: queryParams).query;

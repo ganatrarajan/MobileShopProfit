@@ -277,6 +277,37 @@ class RepairRepository {
     return ApiResponse<Repair>(success: false, message: response.message);
   }
 
+  /// Update an existing repair part
+  Future<ApiResponse<Repair>> updatePart({
+    required int partId,
+    required String partName,
+    int quantity = 1,
+    double? costPrice,
+    double sellingPrice = 0.0,
+    String? notes,
+  }) async {
+    final body = {
+      'part_name': partName,
+      'quantity': quantity,
+      'cost_price': costPrice,
+      'selling_price': sellingPrice,
+      'notes': (notes != null && notes.isNotEmpty) ? notes : null,
+    };
+
+    final response = await _apiClient.put('/repair-parts/$partId', body: body);
+
+    if (response.success && response.data != null) {
+      final dynamic rawData = response.data;
+      final Map<String, dynamic> repairMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+          ? Map<String, dynamic>.from(rawData['data'])
+          : Map<String, dynamic>.from(rawData);
+      final repair = Repair.fromJson(repairMap);
+      return ApiResponse<Repair>(success: true, message: response.message, data: repair);
+    }
+
+    return ApiResponse<Repair>(success: false, message: response.message);
+  }
+
   /// Delete a repair part
   Future<ApiResponse<Repair>> deletePart(int partId) async {
     try {

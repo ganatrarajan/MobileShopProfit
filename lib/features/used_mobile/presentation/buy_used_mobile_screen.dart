@@ -42,6 +42,8 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
   String? _idProofFrontUrl;
   File? _idProofBackFile;
   String? _idProofBackUrl;
+  File? _originalBillFile;
+  String? _originalBillUrl;
 
   // Device Specifications
   late final TextEditingController _brandController;
@@ -214,6 +216,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
     _idProofType = m?.idProofType ?? 'Aadhaar Card';
     _idProofFrontUrl = m?.idProofImagePath;
     _idProofBackUrl = m?.idProofBackImagePath;
+    _originalBillUrl = m?.originalBillPhotoPath;
 
     _brandController = TextEditingController(text: m?.brand ?? '');
     _modelController = TextEditingController(text: m?.model ?? '');
@@ -328,7 +331,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
   }
 
   // --- Document Photo Picker (Front & Back) ---
-  Future<void> _showPhotoPickerSheet({required bool isFront}) async {
+  Future<void> _showPhotoPickerSheet({required bool isFront, bool isOriginalBill = false}) async {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -341,12 +344,16 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isFront ? 'Attach Front Side of Document (Optional)' : 'Attach Back Side of Document (Optional)',
+                  isOriginalBill
+                      ? 'Attach Original Phone Bill (Optional)'
+                      : (isFront ? 'Attach Front Side of Document (Optional)' : 'Attach Back Side of Document (Optional)'),
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  isFront ? 'Photo showing name & photo on Aadhaar / PAN' : 'Photo showing address side of Aadhaar / ID',
+                  isOriginalBill
+                      ? 'Photo of seller\'s original purchase bill / invoice'
+                      : (isFront ? 'Photo showing name & photo on Aadhaar / PAN' : 'Photo showing address side of Aadhaar / ID'),
                   style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 14),
@@ -363,7 +370,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
                   subtitle: const Text('Capture document clearly using camera'),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    await _pickImage(ImageSource.camera, isFront: isFront);
+                    await _pickImage(ImageSource.camera, isFront: isFront, isOriginalBill: isOriginalBill);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -377,10 +384,10 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
                     child: const Icon(Icons.photo_library_rounded, color: AppColors.accent),
                   ),
                   title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Select existing photo of ID proof'),
+                  subtitle: Text(isOriginalBill ? 'Select existing photo of original bill' : 'Select existing photo of ID proof'),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    await _pickImage(ImageSource.gallery, isFront: isFront);
+                    await _pickImage(ImageSource.gallery, isFront: isFront, isOriginalBill: isOriginalBill);
                   },
                 ),
               ],
@@ -391,7 +398,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
     );
   }
 
-  Future<void> _pickImage(ImageSource source, {required bool isFront}) async {
+  Future<void> _pickImage(ImageSource source, {required bool isFront, bool isOriginalBill = false}) async {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
@@ -401,7 +408,9 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
       );
       if (picked != null) {
         setState(() {
-          if (isFront) {
+          if (isOriginalBill) {
+            _originalBillFile = File(picked.path);
+          } else if (isFront) {
             _idProofFrontFile = File(picked.path);
           } else {
             _idProofBackFile = File(picked.path);
@@ -638,6 +647,12 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
       idProofBackPayload = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     }
 
+    String? originalBillPayload = _originalBillUrl;
+    if (_originalBillFile != null) {
+      final bytes = await _originalBillFile!.readAsBytes();
+      originalBillPayload = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    }
+
     final payload = <String, dynamic>{
       'seller_name': _sellerNameController.text.trim(),
       'seller_phone': sellerPhone,
@@ -649,6 +664,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
         'id_proof_photo': idProofFrontPayload,
       if (idProofBackPayload != null)
         'id_proof_back_photo': idProofBackPayload,
+      'original_bill_photo': originalBillPayload,
 
       'brand': _brandController.text.trim(),
       'model': _modelController.text.trim(),
@@ -1606,6 +1622,38 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            const Text(
+              'Original Phone Bill',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.grey.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text('Optional', style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _buildSinglePhotoCard(
+          title: 'Original Bill Photo',
+          subtitle: 'Seller purchase invoice / box bill (Optional)',
+          file: _originalBillFile,
+          url: _originalBillUrl,
+          isRequired: false,
+          onTap: () => _showPhotoPickerSheet(isFront: true, isOriginalBill: true),
+          onRemove: () => setState(() {
+            _originalBillFile = null;
+            _originalBillUrl = null;
+          }),
+          isDark: isDark,
         ),
       ],
     );

@@ -64,6 +64,9 @@ class PurchaseRepository {
 
   Future<ApiResponse<VendorResponse>> getVendors({
     String? search,
+    String? sort,
+    String? dateFrom,
+    String? dateTo,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -71,6 +74,9 @@ class PurchaseRepository {
       'page': page.toString(),
       'per_page': perPage.toString(),
       if (search != null && search.isNotEmpty) 'search': search,
+      if (sort != null && sort.isNotEmpty) 'sort': sort,
+      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
+      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
     };
 
     final queryString = Uri(queryParameters: queryParams).query;
@@ -205,6 +211,7 @@ class PurchaseRepository {
     String? paymentStatus,
     String? dateFrom,
     String? dateTo,
+    String? sort,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -216,6 +223,7 @@ class PurchaseRepository {
       if (paymentStatus != null && paymentStatus.isNotEmpty) 'payment_status': paymentStatus,
       if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
       if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
+      if (sort != null && sort.isNotEmpty) 'sort': sort,
     };
 
     final queryString = Uri(queryParameters: queryParams).query;

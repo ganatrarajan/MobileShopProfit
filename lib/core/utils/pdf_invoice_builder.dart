@@ -1281,20 +1281,63 @@ class PdfInvoiceBuilder {
                         ],
                       ),
 
-                      // Clean Full Price Repair Service Row
-                      pw.TableRow(
-                        children: [
-                          _dataCell('1', align: pw.TextAlign.center),
-                          _dataCell(
-                            'Mobile Device Repair Service (${deviceBrandModel.isNotEmpty ? deviceBrandModel : "Device"})',
-                            isBold: true,
-                            subtext: repair.problemDescription.isNotEmpty ? 'Problem: ${PdfTextHelper.sanitize(repair.problemDescription)}' : null,
-                          ),
-                          _dataCell('1', align: pw.TextAlign.center),
-                          _dataCell(repair.netCost.toStringAsFixed(2), align: pw.TextAlign.right),
-                          _dataCell(repair.netCost.toStringAsFixed(2), isBold: true, align: pw.TextAlign.right),
-                        ],
-                      ),
+                      // Repair Service Row + Parts Used (customer-facing selling price)
+                      if (repair.parts.isEmpty)
+                        pw.TableRow(
+                          children: [
+                            _dataCell('1', align: pw.TextAlign.center),
+                            _dataCell(
+                              'Mobile Device Repair Service (${deviceBrandModel.isNotEmpty ? deviceBrandModel : "Device"})',
+                              isBold: true,
+                              subtext: repair.problemDescription.isNotEmpty ? 'Problem: ${PdfTextHelper.sanitize(repair.problemDescription)}' : null,
+                            ),
+                            _dataCell('1', align: pw.TextAlign.center),
+                            _dataCell(repair.netCost.toStringAsFixed(2), align: pw.TextAlign.right),
+                            _dataCell(repair.netCost.toStringAsFixed(2), isBold: true, align: pw.TextAlign.right),
+                          ],
+                        )
+                      else ...[
+                        pw.TableRow(
+                          children: [
+                            _dataCell('1', align: pw.TextAlign.center),
+                            _dataCell(
+                              'Mobile Device Repair Service (${deviceBrandModel.isNotEmpty ? deviceBrandModel : "Device"})',
+                              isBold: true,
+                              subtext: repair.problemDescription.isNotEmpty ? 'Problem: ${PdfTextHelper.sanitize(repair.problemDescription)}' : null,
+                            ),
+                            _dataCell('1', align: pw.TextAlign.center),
+                            _dataCell(
+                              ((repair.netCost - repair.partsSellingTotal) > 0 ? (repair.netCost - repair.partsSellingTotal) : 0.0).toStringAsFixed(2),
+                              align: pw.TextAlign.right,
+                            ),
+                            _dataCell(
+                              ((repair.netCost - repair.partsSellingTotal) > 0 ? (repair.netCost - repair.partsSellingTotal) : 0.0).toStringAsFixed(2),
+                              isBold: true,
+                              align: pw.TextAlign.right,
+                            ),
+                          ],
+                        ),
+                        ...repair.parts.asMap().entries.map((entry) {
+                          final idx = entry.key + 2;
+                          final p = entry.value;
+                          final lineTotal = p.quantity * p.sellingPrice;
+                          return pw.TableRow(
+                            children: [
+                              _dataCell('$idx', align: pw.TextAlign.center),
+                              _dataCell(
+                                PdfTextHelper.sanitize(p.partName),
+                                isBold: true,
+                                subtext: (p.notes != null && p.notes!.trim().isNotEmpty)
+                                    ? PdfTextHelper.sanitize(p.notes!.trim())
+                                    : null,
+                              ),
+                              _dataCell('${p.quantity}', align: pw.TextAlign.center),
+                              _dataCell(p.sellingPrice.toStringAsFixed(2), align: pw.TextAlign.right),
+                              _dataCell(lineTotal.toStringAsFixed(2), isBold: true, align: pw.TextAlign.right),
+                            ],
+                          );
+                        }),
+                      ],
                     ],
                   ),
 

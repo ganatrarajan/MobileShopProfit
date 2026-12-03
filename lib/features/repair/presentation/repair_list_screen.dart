@@ -851,7 +851,8 @@ class RepairListScreenState extends State<RepairListScreen> {
                                         ],
                                       ),
                                       if ((repair.device?.imei1 != null && repair.device!.imei1!.trim().isNotEmpty) ||
-                                          (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty)) ...[
+                                          (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty) ||
+                                          (repair.device?.serialNumber != null && repair.device!.serialNumber!.trim().isNotEmpty)) ...[
                                         const SizedBox(height: 3),
                                         Row(
                                           children: [
@@ -864,6 +865,8 @@ class RepairListScreenState extends State<RepairListScreen> {
                                                     'IMEI 1: ${repair.device!.imei1}',
                                                   if (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty)
                                                     'IMEI 2: ${repair.device!.imei2}',
+                                                  if (repair.device?.serialNumber != null && repair.device!.serialNumber!.trim().isNotEmpty)
+                                                    'SN: ${repair.device!.serialNumber}',
                                                 ].join(' • '),
                                                 style: TextStyle(
                                                   fontSize: 11,

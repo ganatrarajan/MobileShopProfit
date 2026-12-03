@@ -768,6 +768,19 @@ class WhatsAppHelper {
           sb.writeln('💬 ग्राहक नोट्स: ${repair.customerNotes!.trim()}');
         }
 
+        if (repair.parts.isNotEmpty) {
+          sb.writeln('');
+          sb.writeln('🧩 उपयोग किए गए पार्ट्स (PARTS USED):');
+          for (final p in repair.parts) {
+            final total = (p.quantity * p.sellingPrice).toStringAsFixed(2);
+            if (p.sellingPrice > 0) {
+              sb.writeln('• ${p.partName} (${p.quantity} x ₹${p.sellingPrice.toStringAsFixed(2)}) = ₹$total');
+            } else {
+              sb.writeln('• ${p.partName} (x${p.quantity})');
+            }
+          }
+        }
+
         sb.writeln('');
         sb.writeln('💳 भुगतान विवरण (PAYMENT BREAKDOWN)');
         if (repair.estimatedCost > 0) {
@@ -850,6 +863,19 @@ class WhatsAppHelper {
         if (repair.customerNotes != null && repair.customerNotes!.trim().isNotEmpty) {
           sb.writeln('');
           sb.writeln('💬 ગ્રાહકની નોંધ: ${repair.customerNotes!.trim()}');
+        }
+
+        if (repair.parts.isNotEmpty) {
+          sb.writeln('');
+          sb.writeln('🧩 વપરાયેલ પાર્ટ્સ (PARTS USED):');
+          for (final p in repair.parts) {
+            final total = (p.quantity * p.sellingPrice).toStringAsFixed(2);
+            if (p.sellingPrice > 0) {
+              sb.writeln('• ${p.partName} (${p.quantity} x ₹${p.sellingPrice.toStringAsFixed(2)}) = ₹$total');
+            } else {
+              sb.writeln('• ${p.partName} (x${p.quantity})');
+            }
+          }
         }
 
         sb.writeln('');
@@ -935,6 +961,19 @@ class WhatsAppHelper {
         if (repair.customerNotes != null && repair.customerNotes!.trim().isNotEmpty) {
           sb.writeln('');
           sb.writeln('💬 Customer Notes: ${repair.customerNotes!.trim()}');
+        }
+
+        if (repair.parts.isNotEmpty) {
+          sb.writeln('');
+          sb.writeln('🧩 PARTS USED:');
+          for (final p in repair.parts) {
+            final total = (p.quantity * p.sellingPrice).toStringAsFixed(2);
+            if (p.sellingPrice > 0) {
+              sb.writeln('• ${p.partName} (${p.quantity} x ₹${p.sellingPrice.toStringAsFixed(2)}) = ₹$total');
+            } else {
+              sb.writeln('• ${p.partName} (x${p.quantity})');
+            }
+          }
         }
 
         sb.writeln('');

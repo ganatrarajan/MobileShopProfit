@@ -1614,6 +1614,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     final customer = device.customer;
     final hasImei1 = device.imei1 != null && device.imei1!.trim().isNotEmpty;
     final hasImei2 = device.imei2 != null && device.imei2!.trim().isNotEmpty;
+    final hasSerial = device.serialNumber != null && device.serialNumber!.trim().isNotEmpty;
     final dateStr = DateHelper.formatDate(device.purchaseDate ?? device.createdAt);
 
     return Padding(
@@ -1657,7 +1658,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textMuted),
               ],
             ),
-            if (hasImei1 || hasImei2) ...[
+            if (hasImei1 || hasImei2 || hasSerial) ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -1701,6 +1702,27 @@ class DashboardScreenState extends State<DashboardScreen> {
                             const Icon(Icons.copy_rounded, size: 11, color: AppColors.primary),
                             const SizedBox(width: 4),
                             Text('IMEI 2: ${device.imei2}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (hasSerial)
+                    InkWell(
+                      onTap: () => _copyToClipboard(device.serialNumber!, 'Serial Number'),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.indigo.shade50,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Colors.indigo.shade200),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.copy_rounded, size: 11, color: Colors.indigo),
+                            const SizedBox(width: 4),
+                            Text('SN: ${device.serialNumber}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.indigo)),
                           ],
                         ),
                       ),
@@ -2034,7 +2056,8 @@ class DashboardScreenState extends State<DashboardScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             if ((repair.device?.imei1 != null && repair.device!.imei1!.trim().isNotEmpty) ||
-                (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty)) ...[
+                (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty) ||
+                (repair.device?.serialNumber != null && repair.device!.serialNumber!.trim().isNotEmpty)) ...[
               const SizedBox(height: 2),
               Row(
                 children: [
@@ -2047,6 +2070,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                           'IMEI 1: ${repair.device!.imei1}',
                         if (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty)
                           'IMEI 2: ${repair.device!.imei2}',
+                        if (repair.device?.serialNumber != null && repair.device!.serialNumber!.trim().isNotEmpty)
+                          'SN: ${repair.device!.serialNumber}',
                       ].join(' • '),
                       style: TextStyle(
                         fontSize: 11,
