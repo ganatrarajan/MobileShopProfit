@@ -27,6 +27,7 @@ class UsedMobile extends Model
         'seller_photo',
         'brand',
         'model',
+        'device_type',
         'imei1',
         'imei2',
         'serial_number',

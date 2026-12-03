@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateVendorRequest;
 use App\Http\Resources\VendorResource;
 use App\Http\Resources\PurchaseResource;
 use App\Models\Vendor;
+use App\Models\VendorBalanceAdjustment;
 use App\Models\Purchase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,13 +90,28 @@ class VendorController extends Controller
 
         $validated = $request->validated();
         $validated['shop_id'] = $shopId;
+        $openingBalance = round((float) ($validated['opening_balance'] ?? 0), 2);
+        $validated['opening_balance'] = $openingBalance;
 
         $vendor = Vendor::create($validated);
+
+        if ($openingBalance != 0) {
+            VendorBalanceAdjustment::create([
+                'shop_id'          => $shopId,
+                'vendor_id'        => $vendor->id,
+                'type'             => 'opening',
+                'amount'           => abs($openingBalance),
+                'previous_balance' => 0,
+                'new_balance'      => $openingBalance,
+                'notes'            => 'Initial opening balance',
+                'created_by'       => $user->id,
+            ]);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Vendor created successfully.',
-            'data' => new VendorResource($vendor),
+            'data' => new VendorResource($vendor->load('balanceAdjustments')),
         ], 201);
     }
 
@@ -104,7 +120,7 @@ class VendorController extends Controller
         $user = $request->user();
         $shopId = $user->shop_id ?? $user->shop?->id;
 
-        $vendor = Vendor::forShop($shopId)->with(['purchases.items.inventoryItem', 'payments'])->find($id);
+        $vendor = Vendor::forShop($shopId)->with(['purchases.items.inventoryItem', 'payments', 'balanceAdjustments'])->find($id);
 
         if (!$vendor) {
             return response()->json(['success' => false, 'message' => 'Vendor not found.'], 404);
@@ -154,6 +170,54 @@ class VendorController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Vendor deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Adjust vendor opening / outstanding balance (add_due, reduce_due, or set).
+     */
+    public function adjustBalance(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $shopId = $user->shop_id ?? $user->shop?->id;
+
+        $vendor = Vendor::forShop($shopId)->find($id);
+        if (!$vendor) {
+            return response()->json(['success' => false, 'message' => 'Vendor not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'type'   => ['required', 'in:add_due,reduce_due,set'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'notes'  => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $amount = round((float) $validated['amount'], 2);
+        $currentOpening = round((float) ($vendor->opening_balance ?? 0), 2);
+
+        $newOpening = match ($validated['type']) {
+            'add_due'    => round($currentOpening + $amount, 2),
+            'reduce_due' => round(max(0, $currentOpening - $amount), 2),
+            'set'        => $amount,
+        };
+
+        $vendor->update(['opening_balance' => $newOpening]);
+
+        VendorBalanceAdjustment::create([
+            'shop_id'          => $shopId,
+            'vendor_id'        => $vendor->id,
+            'type'             => $validated['type'],
+            'amount'           => $amount,
+            'previous_balance' => $currentOpening,
+            'new_balance'      => $newOpening,
+            'notes'            => !empty($validated['notes']) ? trim($validated['notes']) : null,
+            'created_by'       => $user->id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Vendor balance adjusted successfully.',
+            'data'    => new VendorResource($vendor->fresh(['balanceAdjustments'])),
         ]);
     }
 }
