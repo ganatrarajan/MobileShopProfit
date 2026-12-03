@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\VendorController;
 use App\Http\Controllers\Api\V1\PurchaseController;
 use App\Http\Controllers\Api\V1\PurchasePaymentController;
+use App\Http\Controllers\Api\V1\CashRegisterController;
 use App\Http\Controllers\Api\V1\WebhookController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureShopIsActive;
@@ -360,6 +361,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/reports/customers', [ReportController::class, 'customers']);
         Route::get('/reports/warranties', [ReportController::class, 'warranties']);
         Route::get('/reports/export', [ReportController::class, 'export']);
+
+        // Cash & Money Management (Daily Cash Register / Day Book)
+        Route::get('/cash-register/summary', [CashRegisterController::class, 'summary']);
+        Route::post('/cash-register/open', [CashRegisterController::class, 'openDay']);
+        Route::post('/cash-register/transactions', [CashRegisterController::class, 'addTransaction']);
+        Route::delete('/cash-register/transactions/{id}', [CashRegisterController::class, 'deleteTransaction']);
+        Route::post('/cash-register/close', [CashRegisterController::class, 'closeDay']);
+        Route::post('/cash-register/reopen', [CashRegisterController::class, 'reopenDay']);
+        Route::get('/cash-register/history', [CashRegisterController::class, 'history']);
     });
 });
 

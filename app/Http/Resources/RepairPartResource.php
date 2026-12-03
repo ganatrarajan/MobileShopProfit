@@ -12,6 +12,7 @@ class RepairPartResource extends JsonResource
         return [
             'id' => $this->id,
             'repair_id' => $this->repair_id,
+            'inventory_item_id' => $this->inventory_item_id ? (int) $this->inventory_item_id : null,
             'part_name' => $this->part_name,
             'quantity' => (int) $this->quantity,
             'cost_price' => $this->cost_price !== null ? (float) $this->cost_price : null,

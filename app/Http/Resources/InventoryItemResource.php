@@ -15,7 +15,7 @@ class InventoryItemResource extends JsonResource
 
         $purchasedStock = (int) $this->stockMovements()
             ->where('inventory_item_id', $this->id)
-            ->where('movement_type', '!=', 'opening_stock')
+            ->whereNotIn('movement_type', ['opening_stock', 'return'])
             ->where('quantity', '>', 0)
             ->sum('quantity');
 
