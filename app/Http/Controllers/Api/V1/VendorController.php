@@ -35,14 +35,29 @@ class VendorController extends Controller
             });
         }
 
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
         $allVendors = (clone $query)->get();
         $totalVendors = $allVendors->count();
         $totalPurchases = (float) $allVendors->sum('total_purchase');
         $totalPaid = (float) $allVendors->sum('total_paid');
         $totalOutstanding = (float) $allVendors->sum('outstanding_amount');
 
+        $sort = $request->input('sort', 'newest');
+        match ($sort) {
+            'oldest'    => $query->orderBy('created_at', 'asc')->orderBy('id', 'asc'),
+            'name_asc'  => $query->orderBy('name', 'asc'),
+            'name_desc' => $query->orderBy('name', 'desc'),
+            default     => $query->orderBy('created_at', 'desc')->orderBy('id', 'desc'),
+        };
+
         $perPage = (int) $request->input('per_page', 15);
-        $vendors = $query->orderBy('name', 'asc')->paginate($perPage);
+        $vendors = $query->paginate($perPage);
 
         return response()->json([
             'success' => true,
