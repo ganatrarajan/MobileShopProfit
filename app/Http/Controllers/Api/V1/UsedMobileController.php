@@ -62,6 +62,11 @@ class UsedMobileController extends Controller
             }
         }
 
+        // Device Type Filter (mobile, laptop, tablet, smartwatch, other)
+        if ($request->filled('device_type') && $request->input('device_type') !== 'all') {
+            $query->where('device_type', $request->input('device_type'));
+        }
+
         // Search Filter
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
@@ -168,7 +173,7 @@ class UsedMobileController extends Controller
                 break;
             case 'newest':
             default:
-                $query->orderByDesc('id');
+                $query->orderByDesc('created_at')->orderByDesc('id');
                 break;
         }
 
@@ -269,6 +274,7 @@ class UsedMobileController extends Controller
 
             'brand' => 'required|string|max:100',
             'model' => 'required|string|max:100',
+            'device_type' => 'nullable|string|max:30',
             'imei1' => 'nullable|string|max:30',
             'imei2' => 'nullable|string|max:30',
             'serial_number' => 'nullable|string|max:100',
@@ -365,6 +371,7 @@ class UsedMobileController extends Controller
 
             'brand' => trim($validated['brand']),
             'model' => trim($validated['model']),
+            'device_type' => !empty($validated['device_type']) ? trim($validated['device_type']) : 'mobile',
             'imei1' => !empty($validated['imei1']) ? trim($validated['imei1']) : null,
             'imei2' => isset($validated['imei2']) ? trim($validated['imei2']) : null,
             'serial_number' => $validated['serial_number'] ?? null,
@@ -447,6 +454,7 @@ class UsedMobileController extends Controller
 
             'brand' => 'sometimes|required|string|max:100',
             'model' => 'sometimes|required|string|max:100',
+            'device_type' => 'nullable|string|max:30',
             'imei1' => 'nullable|string|max:30',
             'imei2' => 'nullable|string|max:30',
             'serial_number' => 'nullable|string|max:100',

@@ -318,6 +318,7 @@ Route::prefix('v1')->group(function () {
         // Purchase & Vendor Module
         Route::apiResource('vendors', VendorController::class);
         Route::post('/vendors/{vendor}/payments', [PurchasePaymentController::class, 'storeForVendor']);
+        Route::post('/vendors/{vendor}/adjust-balance', [VendorController::class, 'adjustBalance']);
         Route::post('/purchases/{purchase}/add-stock', [PurchaseController::class, 'addStock']);
         Route::post('/purchases/{purchase}/remove-stock', [PurchaseController::class, 'removeStock']);
         Route::post('/purchases/{purchase}/payments', [PurchasePaymentController::class, 'store']);

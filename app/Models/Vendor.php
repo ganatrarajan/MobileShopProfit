@@ -20,6 +20,11 @@ class Vendor extends Model
         'address',
         'gst_number',
         'notes',
+        'opening_balance',
+    ];
+
+    protected $casts = [
+        'opening_balance' => 'decimal:2',
     ];
 
     public function scopeForShop($query, $shopId)
@@ -42,6 +47,11 @@ class Vendor extends Model
         return $this->hasMany(PurchasePayment::class)->latest();
     }
 
+    public function balanceAdjustments(): HasMany
+    {
+        return $this->hasMany(VendorBalanceAdjustment::class)->latest('id');
+    }
+
     public function getTotalPurchaseAttribute(): float
     {
         return (float) $this->purchases()->sum('grand_total');
@@ -49,11 +59,13 @@ class Vendor extends Model
 
     public function getTotalPaidAttribute(): float
     {
-        return (float) $this->purchases()->sum('amount_paid');
+        $purchasePaid = (float) $this->purchases()->sum('amount_paid');
+        $standalonePaid = (float) $this->payments()->whereNull('purchase_id')->sum('amount');
+        return $purchasePaid + $standalonePaid;
     }
 
     public function getOutstandingAmountAttribute(): float
     {
-        return (float) ($this->total_purchase - $this->total_paid);
+        return round((float) ($this->opening_balance ?? 0) + $this->total_purchase - $this->total_paid, 2);
     }
 }

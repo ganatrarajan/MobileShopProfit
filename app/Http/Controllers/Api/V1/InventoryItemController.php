@@ -54,6 +54,16 @@ class InventoryItemController extends Controller
             $query->where('item_type', $request->input('item_type'));
         }
 
+        // Filter by category
+        if ($request->filled('category') && $request->input('category') !== 'all') {
+            $query->where('category', $request->input('category'));
+        }
+
+        // Filter by brand
+        if ($request->filled('brand') && $request->input('brand') !== 'all') {
+            $query->where('brand', $request->input('brand'));
+        }
+
         // Filter by stock status
         if ($request->filled('stock_status')) {
             $status = $request->input('stock_status');
@@ -116,6 +126,24 @@ class InventoryItemController extends Controller
 
         $items = $query->paginate($perPage);
 
+        $categories = InventoryItem::forShop($shopId)
+            ->where('is_active', true)
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->values();
+
+        $brands = InventoryItem::forShop($shopId)
+            ->where('is_active', true)
+            ->whereNotNull('brand')
+            ->where('brand', '!=', '')
+            ->distinct()
+            ->orderBy('brand')
+            ->pluck('brand')
+            ->values();
+
         return response()->json([
             'success' => true,
             'message' => 'Inventory items retrieved successfully.',
@@ -125,6 +153,8 @@ class InventoryItemController extends Controller
                 'out_of_stock_count' => $outOfStockCount,
                 'total_stock_value' => round($totalStockValue, 2),
             ],
+            'categories' => $categories,
+            'brands' => $brands,
             'data' => InventoryItemResource::collection($items->items()),
             'meta' => [
                 'current_page' => $items->currentPage(),
