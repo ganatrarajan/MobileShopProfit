@@ -57,8 +57,17 @@ class AdminSaleController extends Controller
         $totalDueAmount = (float) (clone $query)->sum('amount_due');
         $totalInvoicesCount = (clone $query)->count();
 
+        $sort = $request->input('sort', 'newest');
+        match ($sort) {
+            'oldest'      => $query->orderBy('sale_date', 'asc')->orderBy('id', 'asc'),
+            'amount_desc' => $query->orderBy('grand_total', 'desc')->orderBy('sale_date', 'desc'),
+            'amount_asc'  => $query->orderBy('grand_total', 'asc')->orderBy('sale_date', 'desc'),
+            'due_desc'    => $query->orderBy('amount_due', 'desc')->orderBy('sale_date', 'desc'),
+            default       => $query->orderBy('sale_date', 'desc')->orderBy('id', 'desc'),
+        };
+
         $perPage = (int) $request->input('per_page', 15);
-        $sales = $query->latest('sale_date')->paginate($perPage);
+        $sales = $query->paginate($perPage);
 
         $responseData = $sales->toArray();
         $responseData['summary'] = [

@@ -23,6 +23,7 @@ class UsedMobile extends Model
         'id_proof_number',
         'id_proof_photo',
         'id_proof_back_photo',
+        'original_bill_photo',
         'seller_photo',
         'brand',
         'model',

@@ -261,8 +261,10 @@ class UsedMobileController extends Controller
             'id_proof_number' => 'nullable|string|max:100',
             'id_proof_photo' => 'nullable|string',
             'id_proof_back_photo' => 'nullable|string',
+            'original_bill_photo' => 'nullable|string',
             'id_proof_photo' => 'nullable|string', // URL or base64 or path
             'id_proof_back_photo' => 'nullable|string',
+            'original_bill_photo' => 'nullable|string',
             'seller_photo' => 'nullable|string',
 
             'brand' => 'required|string|max:100',
@@ -332,6 +334,22 @@ class UsedMobileController extends Controller
             } catch (\Exception $e) {}
         }
 
+        $originalBillPhoto = $validated['original_bill_photo'] ?? null;
+        if ($request->hasFile('original_bill_photo')) {
+            $path = $request->file('original_bill_photo')->store('used_mobiles/bills', 'public');
+            $originalBillPhoto = asset('storage/' . $path);
+        } elseif (!empty($originalBillPhoto) && str_starts_with($originalBillPhoto, 'data:image')) {
+            try {
+                $imageParts = explode(';base64,', $originalBillPhoto);
+                $imageTypeAux = explode('image/', $imageParts[0]);
+                $imageType = $imageTypeAux[1] ?? 'jpeg';
+                $imageBase64 = base64_decode($imageParts[1]);
+                $fileName = 'original_bill_' . uniqid() . '.' . $imageType;
+                Storage::disk('public')->put('used_mobiles/bills/' . $fileName, $imageBase64);
+                $originalBillPhoto = asset('storage/used_mobiles/bills/' . $fileName);
+            } catch (\Exception $e) {}
+        }
+
         $usedMobile = UsedMobile::create([
             'shop_id' => $user->shop_id,
             'purchase_ref_number' => $refNumber,
@@ -342,6 +360,7 @@ class UsedMobileController extends Controller
             'id_proof_number' => $validated['id_proof_number'] ?? null,
             'id_proof_photo' => $idProofPhoto,
             'id_proof_back_photo' => $idProofBackPhoto,
+            'original_bill_photo' => $originalBillPhoto,
             'seller_photo' => $validated['seller_photo'] ?? null,
 
             'brand' => trim($validated['brand']),
@@ -424,6 +443,7 @@ class UsedMobileController extends Controller
             'id_proof_number' => 'nullable|string|max:100',
             'id_proof_photo' => 'nullable|string',
             'id_proof_back_photo' => 'nullable|string',
+            'original_bill_photo' => 'nullable|string',
 
             'brand' => 'sometimes|required|string|max:100',
             'model' => 'sometimes|required|string|max:100',
@@ -515,6 +535,21 @@ class UsedMobileController extends Controller
                 $fileName = 'id_proof_back_' . uniqid() . '.' . $imageType;
                 Storage::disk('public')->put('used_mobiles/id_proofs/' . $fileName, $imageBase64);
                 $validated['id_proof_back_photo'] = asset('storage/used_mobiles/id_proofs/' . $fileName);
+            } catch (\Exception $e) {}
+        }
+
+        if ($request->hasFile('original_bill_photo')) {
+            $path = $request->file('original_bill_photo')->store('used_mobiles/bills', 'public');
+            $validated['original_bill_photo'] = asset('storage/' . $path);
+        } elseif (isset($validated['original_bill_photo']) && str_starts_with($validated['original_bill_photo'], 'data:image')) {
+            try {
+                $imageParts = explode(';base64,', $validated['original_bill_photo']);
+                $imageTypeAux = explode('image/', $imageParts[0]);
+                $imageType = $imageTypeAux[1] ?? 'jpeg';
+                $imageBase64 = base64_decode($imageParts[1]);
+                $fileName = 'original_bill_' . uniqid() . '.' . $imageType;
+                Storage::disk('public')->put('used_mobiles/bills/' . $fileName, $imageBase64);
+                $validated['original_bill_photo'] = asset('storage/used_mobiles/bills/' . $fileName);
             } catch (\Exception $e) {}
         }
 
