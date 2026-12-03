@@ -295,6 +295,7 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('repairs', RepairController::class);
         Route::match(['post', 'patch', 'put'], '/repairs/{repair}/status', [RepairController::class, 'updateStatus']);
         Route::post('/repairs/{repair}/parts', [RepairPartController::class, 'store']);
+        Route::match(['put', 'patch'], '/repair-parts/{part}', [RepairPartController::class, 'update']);
         Route::delete('/repairs/{repair}/parts/{part}', [RepairPartController::class, 'destroy']);
         Route::match(['post', 'delete'], '/repair-parts/{part}', [RepairPartController::class, 'destroy']);
         Route::post('/repairs/{repair}/payments', [RepairPaymentController::class, 'store']);

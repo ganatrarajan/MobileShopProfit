@@ -59,6 +59,8 @@ class AdminRepairController extends Controller
             $query->whereDate('date_received', '<=', $request->date_to);
         }
 
+        $imageCountSql = "(CASE WHEN COALESCE(device_photo, '') != '' THEN 1 ELSE 0 END + CASE WHEN COALESCE(device_photo_back, '') != '' THEN 1 ELSE 0 END + CASE WHEN COALESCE(customer_photo, '') != '' THEN 1 ELSE 0 END)";
+
         // Summary stats for filtered repairs
         $totalCount = (clone $query)->count();
         $pendingCount = (clone $query)->whereIn('repair_status', ['received', 'diagnosing', 'waiting_customer', 'waiting_parts', 'pending_approval'])->count();
@@ -66,18 +68,36 @@ class AdminRepairController extends Controller
         $completedCount = (clone $query)->whereIn('repair_status', ['ready', 'delivered'])->count();
         $totalCost = (float) (clone $query)->selectRaw('SUM(CASE WHEN final_cost > 0 THEN final_cost ELSE estimated_cost END) as total_val')->value('total_val');
         $totalPaid = (float) (clone $query)->sum('amount_paid');
+        $totalImagesCount = (int) (clone $query)->selectRaw("SUM($imageCountSql) as total_imgs")->value('total_imgs');
+
+        $sort = $request->input('sort', 'newest');
+        match ($sort) {
+            'oldest'      => $query->orderBy('date_received', 'asc')->orderBy('id', 'asc'),
+            'cost_desc'   => $query->orderByRaw('CASE WHEN final_cost > 0 THEN final_cost ELSE estimated_cost END DESC')->orderBy('date_received', 'desc'),
+            'cost_asc'    => $query->orderByRaw('CASE WHEN final_cost > 0 THEN final_cost ELSE estimated_cost END ASC')->orderBy('date_received', 'desc'),
+            'images_desc' => $query->orderByRaw("$imageCountSql DESC")->orderBy('date_received', 'desc'),
+            'images_asc'  => $query->orderByRaw("$imageCountSql ASC")->orderBy('date_received', 'desc'),
+            default       => $query->orderBy('date_received', 'desc')->orderBy('id', 'desc'),
+        };
 
         $perPage = (int) $request->input('per_page', 15);
-        $repairs = $query->latest('date_received')->paginate($perPage);
+        $repairs = $query->paginate($perPage);
+        $repairs->getCollection()->transform(function ($repair) {
+            $repair->images_count = (int) (!empty($repair->device_photo))
+                + (int) (!empty($repair->device_photo_back))
+                + (int) (!empty($repair->customer_photo));
+            return $repair;
+        });
 
         $responseData = $repairs->toArray();
         $responseData['summary'] = [
-            'total_count'       => $totalCount,
-            'pending_count'     => $pendingCount,
-            'in_progress_count' => $inProgressCount,
-            'completed_count'   => $completedCount,
-            'total_cost'        => round($totalCost, 2),
-            'total_paid'        => round($totalPaid, 2),
+            'total_count'        => $totalCount,
+            'pending_count'      => $pendingCount,
+            'in_progress_count'  => $inProgressCount,
+            'completed_count'    => $completedCount,
+            'total_cost'         => round($totalCost, 2),
+            'total_paid'         => round($totalPaid, 2),
+            'total_images_count' => $totalImagesCount,
         ];
 
         return $this->successResponse($responseData, 'Repairs list retrieved');

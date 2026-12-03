@@ -175,8 +175,8 @@ class Shop extends Model
             }
         }
 
-        // 3. Fallback for new accounts without explicit sub (within 30 days of registration)
-        if ($this->created_at && now()->startOfDay()->lte(Carbon::parse($this->created_at)->addDays(30)->endOfDay())) {
+        // 3. Fallback for new accounts without explicit sub (within 15 days of registration)
+        if ($this->created_at && now()->startOfDay()->lte(Carbon::parse($this->created_at)->addDays(15)->endOfDay())) {
             return 1;
         }
 
@@ -200,7 +200,7 @@ class Shop extends Model
         }
 
         if ($this->created_at) {
-            return Carbon::parse($this->created_at)->addDays(30)->format('Y-m-d');
+            return Carbon::parse($this->created_at)->addDays(15)->format('Y-m-d');
         }
 
         return null;

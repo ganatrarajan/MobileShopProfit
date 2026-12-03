@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <style>
         :root {
             --primary: #2563eb;
@@ -1362,12 +1363,12 @@
                     </div>
                     <div class="metric-card clickable" style="border-left:4px solid #2563eb;" onclick="switchNav('billing', 'payments')" title="Click to view real payment transactions">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <div class="metric-title">Total Amount Earned (Revenue)</div>
-                            <span style="font-size:11px; background:#e0e7ff; color:#3730a3; padding:2px 8px; border-radius:12px; font-weight:600;">Real Payments →</span>
+                            <div class="metric-title">Paid Transactions & Revenue</div>
+                            <span style="font-size:11px; background:#e0e7ff; color:#3730a3; padding:2px 8px; border-radius:12px; font-weight:600;">Go to Paid →</span>
                         </div>
-                        <div class="metric-value" style="color:#2563eb;">₹${Number(m.business.total_revenue || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+                        <div class="metric-value" style="color:#2563eb;">${m.business.successful_tx_count || m.business.paid_count || 0} Paid</div>
                         <div class="metric-sub">
-                            <strong>₹${Number(m.business.revenue_this_month || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong> This Month &bull; <strong>${m.business.successful_tx_count || m.business.paid_count || 0}</strong> Successful Transactions
+                            Click to view paid amounts &amp; transaction details in Paid section →
                         </div>
                     </div>
                     <div class="metric-card clickable" style="border-left:4px solid #f59e0b;" onclick="switchNav('operations')" title="Click to view shop operations (repairs & sales)">
@@ -1400,7 +1401,7 @@
                             <span style="font-size:11px; background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:12px; font-weight:600;">${m.used_mobiles ? m.used_mobiles.shops_count : 0} Shops Using →</span>
                         </div>
                         <div class="metric-value" style="color:#7c3aed;">${m.used_mobiles ? m.used_mobiles.total_devices : 0} Devices</div>
-                        <div class="metric-sub" style="color:#64748b;">${m.used_mobiles ? m.used_mobiles.in_stock : 0} In Stock | ${m.used_mobiles ? m.used_mobiles.sold : 0} Sold (${m.used_mobiles ? '₹' + Number(m.used_mobiles.total_profit).toLocaleString() + ' profit' : '₹0'})</div>
+                        <div class="metric-sub" style="color:#64748b;">${m.used_mobiles ? m.used_mobiles.in_stock : 0} In Stock | ${m.used_mobiles ? m.used_mobiles.sold : 0} Sold</div>
                     </div>
                 </div>
 
@@ -3695,32 +3696,417 @@
         }
 
         // 7. REVENUE VIEW
-        async function loadRevenueView() {
+        let revenueState = {
+            page: 1,
+            period: 'all',
+            dateFrom: '',
+            dateTo: '',
+            shopId: '',
+            planId: '',
+            method: '',
+            status: 'successful',
+            sort: 'newest',
+            search: ''
+        };
+        let revenueCharts = {};
+
+        function destroyRevenueCharts() {
+            Object.values(revenueCharts).forEach(ch => {
+                if (ch && typeof ch.destroy === 'function') ch.destroy();
+            });
+            revenueCharts = {};
+        }
+
+        function updateRevenueFilter(patch, resetPage = true) {
+            revenueState = { ...revenueState, ...patch };
+            if (resetPage) revenueState.page = 1;
+            if (patch.period !== undefined && patch.period !== 'custom') {
+                revenueState.dateFrom = '';
+                revenueState.dateTo = '';
+            }
+            if (patch.dateFrom !== undefined || patch.dateTo !== undefined) {
+                revenueState.period = 'custom';
+            }
+            loadRevenueView(revenueState.page);
+        }
+
+        function resetRevenueFilters() {
+            revenueState = {
+                page: 1,
+                period: 'all',
+                dateFrom: '',
+                dateTo: '',
+                shopId: '',
+                planId: '',
+                method: '',
+                status: 'successful',
+                sort: 'newest',
+                search: ''
+            };
+            loadRevenueView(1);
+        }
+
+        async function loadRevenueView(page = 1) {
+            revenueState.page = page;
             const content = getContentContainer();
-            const data = await apiFetch('/revenue');
+            content.innerHTML = '<div style="padding:20px; color:#64748b;">Loading revenue analytics...</div>';
+
+            const params = new URLSearchParams({
+                page: revenueState.page,
+                period: revenueState.period === 'custom' ? 'all' : revenueState.period,
+                date_from: revenueState.dateFrom,
+                date_to: revenueState.dateTo,
+                shop_id: revenueState.shopId,
+                plan_id: revenueState.planId,
+                payment_method: revenueState.method,
+                status: revenueState.status,
+                sort: revenueState.sort,
+                search: revenueState.search
+            });
+
+            const [data, shopsOptions] = await Promise.all([
+                apiFetch(`/revenue?${params.toString()}`),
+                getShopsDropdownOptions(revenueState.shopId)
+            ]);
             if (!data || !data.success) return;
+
             const r = data.data;
+            const txPage = r.recent_payments || { data: [], current_page: 1, last_page: 1, total: 0 };
+            const txList = txPage.data || [];
+            const plans = r.plans || [];
+            const methods = r.methods || [];
+            const topShops = r.top_shops || [];
+            const hasActiveFilters = revenueState.period !== 'all' || revenueState.dateFrom || revenueState.dateTo || revenueState.shopId || revenueState.planId || revenueState.method || revenueState.status !== 'successful' || revenueState.sort !== 'newest' || revenueState.search;
 
             content.innerHTML = `
-                <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
-                    <div class="metric-card">
-                        <div class="metric-title">Total Platform Revenue</div>
-                        <div class="metric-value">₹${r.total_revenue.toLocaleString()}</div>
+                <!-- Filter Bar -->
+                <div class="card-table" style="padding:16px 20px; margin-bottom:20px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                            ${[
+                                { id: 'all', label: 'All Time' },
+                                { id: '7d', label: 'Last 7 Days' },
+                                { id: '30d', label: 'Last 30 Days' },
+                                { id: '90d', label: 'Last 90 Days' },
+                                { id: 'this_month', label: 'This Month' },
+                                { id: 'last_month', label: 'Last Month' },
+                                { id: 'this_year', label: 'This Year' }
+                            ].map(p => `
+                                <button class="btn-sm" style="padding:6px 12px; font-weight:600; ${revenueState.period === p.id ? 'background:#2563eb; color:#fff; border-color:#2563eb;' : 'background:#f8fafc; color:#334155;'}" onclick="updateRevenueFilter({ period: '${p.id}' })">${p.label}</button>
+                            `).join('')}
+                        </div>
+                        ${hasActiveFilters ? `<button class="btn-sm" style="background:#fee2e2; color:#b91c1c; border-color:#fecaca;" onclick="resetRevenueFilters()">✕ Clear All Filters</button>` : ''}
                     </div>
-                    <div class="metric-card">
-                        <div class="metric-title">Revenue This Month</div>
-                        <div class="metric-value">₹${r.revenue_this_month.toLocaleString()}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-title">Paid Subscriptions</div>
-                        <div class="metric-value">${r.paid_subscriptions_count}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-title">Failed Payments</div>
-                        <div class="metric-value">${r.failed_payments_count || 0}</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                        <div class="search-box" style="flex:1; min-width:220px;">
+                            <input type="text" id="rev-search-input" placeholder="Search shop, user, order ID, payment ID..." value="${revenueState.search}" oninput="debounceSearch(() => updateRevenueFilter({ search: document.getElementById('rev-search-input').value }))">
+                        </div>
+                        <select class="filter-select" onchange="updateRevenueFilter({ shopId: this.value })">
+                            ${shopsOptions}
+                        </select>
+                        <select class="filter-select" onchange="updateRevenueFilter({ planId: this.value })">
+                            <option value="">Plan: All</option>
+                            ${plans.map(p => `<option value="${p.id}" ${String(revenueState.planId) === String(p.id) ? 'selected' : ''}>${p.name} (₹${Number(p.price).toLocaleString()})</option>`).join('')}
+                        </select>
+                        <select class="filter-select" onchange="updateRevenueFilter({ method: this.value })">
+                            <option value="">Method: All</option>
+                            ${methods.map(m => `<option value="${m}" ${revenueState.method === m ? 'selected' : ''}>${String(m).toUpperCase()}</option>`).join('')}
+                        </select>
+                        <select class="filter-select" onchange="updateRevenueFilter({ status: this.value })">
+                            <option value="all" ${revenueState.status === 'all' ? 'selected' : ''}>Status: All</option>
+                            <option value="successful" ${revenueState.status === 'successful' ? 'selected' : ''}>Successful</option>
+                            <option value="failed" ${revenueState.status === 'failed' ? 'selected' : ''}>Failed</option>
+                            <option value="pending" ${revenueState.status === 'pending' ? 'selected' : ''}>Pending</option>
+                        </select>
+                        <select class="filter-select" onchange="updateRevenueFilter({ sort: this.value })">
+                            <option value="newest" ${revenueState.sort === 'newest' ? 'selected' : ''}>Sort: Newest First</option>
+                            <option value="oldest" ${revenueState.sort === 'oldest' ? 'selected' : ''}>Sort: Oldest First</option>
+                            <option value="amount_desc" ${revenueState.sort === 'amount_desc' ? 'selected' : ''}>Sort: Highest Amount</option>
+                            <option value="amount_asc" ${revenueState.sort === 'amount_asc' ? 'selected' : ''}>Sort: Lowest Amount</option>
+                        </select>
+                        <input type="date" class="filter-select" value="${revenueState.dateFrom || (r.applied_filters && r.applied_filters.date_from) || ''}" title="From Date" onchange="updateRevenueFilter({ dateFrom: this.value })">
+                        <input type="date" class="filter-select" value="${revenueState.dateTo || (r.applied_filters && r.applied_filters.date_to) || ''}" title="To Date" onchange="updateRevenueFilter({ dateTo: this.value })">
                     </div>
                 </div>
+
+                <!-- KPI Cards -->
+                <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom:20px;">
+                    <div class="metric-card" style="border-left:4px solid #2563eb;">
+                        <div class="metric-title">Filtered Revenue</div>
+                        <div class="metric-value" style="color:#2563eb;">₹${Number(r.total_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div class="metric-sub">${r.successful_count || 0} successful payments</div>
+                    </div>
+                    <div class="metric-card" style="border-left:4px solid #16a34a;">
+                        <div class="metric-title">Revenue This Month</div>
+                        <div class="metric-value" style="color:#16a34a;">₹${Number(r.revenue_this_month || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div class="metric-sub">Today: <strong>₹${Number(r.revenue_today || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+                    </div>
+                    <div class="metric-card" style="border-left:4px solid #7c3aed;">
+                        <div class="metric-title">Avg Transaction Value</div>
+                        <div class="metric-value" style="color:#7c3aed;">₹${Number(r.avg_transaction_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div class="metric-sub">${r.paid_subscriptions_count || 0} paid subscriptions</div>
+                    </div>
+                    <div class="metric-card" style="border-left:4px solid #0ea5e9;">
+                        <div class="metric-title">Payment Success Rate</div>
+                        <div class="metric-value" style="color:#0284c7;">${r.success_rate || 0}%</div>
+                        <div class="metric-sub">${r.failed_payments_count || 0} failed &bull; ${r.pending_payments_count || 0} pending</div>
+                    </div>
+                </div>
+
+                <!-- Charts Grid -->
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap:20px; margin-bottom:20px;">
+                    <div class="card-table" style="padding:20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                            <div>
+                                <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Revenue Trend (${r.trend_granularity === 'monthly' ? 'Monthly' : 'Daily'})</h3>
+                                <p style="font-size:12px; color:#64748b;">Successful revenue &amp; payment count over selected period</p>
+                            </div>
+                        </div>
+                        <div style="height:260px; position:relative;">
+                            <canvas id="rev-trend-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card-table" style="padding:20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                            <div>
+                                <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Last 12 Months Revenue</h3>
+                                <p style="font-size:12px; color:#64748b;">Month-over-month platform collection</p>
+                            </div>
+                        </div>
+                        <div style="height:260px; position:relative;">
+                            <canvas id="rev-monthly-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card-table" style="padding:20px;">
+                        <div style="margin-bottom:14px;">
+                            <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Revenue by Plan</h3>
+                            <p style="font-size:12px; color:#64748b;">Distribution across subscription plans</p>
+                        </div>
+                        <div style="height:240px; position:relative; display:flex; align-items:center; justify-content:center;">
+                            ${(r.by_plan && r.by_plan.length > 0) ? '<canvas id="rev-plan-chart"></canvas>' : '<span style="color:#94a3b8; font-size:13px;">No plan revenue data for selected filters</span>'}
+                        </div>
+                    </div>
+
+                    <div class="card-table" style="padding:20px;">
+                        <div style="margin-bottom:14px;">
+                            <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Revenue by Payment Method</h3>
+                            <p style="font-size:12px; color:#64748b;">UPI, Card, Netbanking, Wallet breakdown</p>
+                        </div>
+                        <div style="height:240px; position:relative; display:flex; align-items:center; justify-content:center;">
+                            ${(r.by_method && r.by_method.length > 0) ? '<canvas id="rev-method-chart"></canvas>' : '<span style="color:#94a3b8; font-size:13px;">No payment method data for selected filters</span>'}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Shops by Revenue -->
+                <div class="card-table" style="margin-bottom:20px;">
+                    <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Top Shops by Revenue</h3>
+                            <p style="font-size:12px; color:#64748b;">Click any shop to filter analytics for that shop</p>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Shop Name</th>
+                                    <th>Payments</th>
+                                    <th>Total Paid Revenue</th>
+                                    <th>Last Payment</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${topShops.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding:24px; color:#94a3b8;">No shop revenue data for selected filters.</td></tr>' : ''}
+                                ${topShops.map((s, idx) => `
+                                    <tr>
+                                        <td><strong>#${idx + 1}</strong></td>
+                                        <td><strong>${s.shop_name}</strong></td>
+                                        <td><span class="badge badge-active">${s.tx_count} paid</span></td>
+                                        <td><strong style="color:#16a34a;">₹${Number(s.revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+                                        <td>${formatDate(s.last_paid_at, true)}</td>
+                                        <td><button class="btn-sm" onclick="updateRevenueFilter({ shopId: '${s.shop_id}' })">Filter Shop</button></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Detailed Transactions Table -->
+                <div class="card-table">
+                    <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h3 style="font-size:15px; font-weight:700; color:#0f172a;">Filtered Payment Transactions</h3>
+                            <p style="font-size:12px; color:#64748b;">Showing ${txPage.total || 0} matching transactions</p>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>Shop</th>
+                                    <th>User</th>
+                                    <th>Plan</th>
+                                    <th>Order / Payment ID</th>
+                                    <th>Method</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${txList.length === 0 ? '<tr><td colspan="8" style="text-align:center; padding:30px; color:#94a3b8;">No transactions found matching criteria.</td></tr>' : ''}
+                                ${txList.map(tx => {
+                                    const stClass = tx.status === 'successful' ? 'badge-active' : (tx.status === 'pending' ? 'badge-trial' : 'badge-inactive');
+                                    return `
+                                    <tr>
+                                        <td>${formatDate(tx.created_at, true)}</td>
+                                        <td><strong>${tx.shop ? tx.shop.name : ('Shop #' + tx.shop_id)}</strong></td>
+                                        <td>${tx.user ? tx.user.name : '—'}${tx.user && tx.user.email ? `<br><span style="font-size:11px; color:#64748b;">${tx.user.email}</span>` : ''}</td>
+                                        <td>${tx.plan ? tx.plan.name : '—'}</td>
+                                        <td>
+                                            <code style="font-size:11px; color:#0284c7;">${tx.order_id || '—'}</code>
+                                            ${tx.payment_id ? `<br><code style="font-size:11px; color:#64748b;">${tx.payment_id}</code>` : ''}
+                                        </td>
+                                        <td><span class="badge" style="background:#f1f5f9; color:#334155;">${(tx.payment_method || tx.gateway_name || 'Online').toUpperCase()}</span></td>
+                                        <td><strong>₹${parseFloat(tx.amount || 0).toFixed(2)}</strong></td>
+                                        <td><span class="badge ${stClass}">${(tx.status || '').toUpperCase()}</span>${tx.failure_reason ? `<br><span style="font-size:11px; color:#dc2626;">${tx.failure_reason}</span>` : ''}</td>
+                                    </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ${renderPagination(txPage, 'loadRevenueView')}
+                </div>
             `;
+
+            // Render Charts
+            destroyRevenueCharts();
+            if (typeof Chart !== 'undefined') {
+                const trendCtx = document.getElementById('rev-trend-chart');
+                if (trendCtx && r.revenue_trend) {
+                    revenueCharts.trend = new Chart(trendCtx, {
+                        type: 'line',
+                        data: {
+                            labels: r.revenue_trend.map(d => d.label),
+                            datasets: [{
+                                label: 'Revenue (₹)',
+                                data: r.revenue_trend.map(d => d.revenue),
+                                borderColor: '#2563eb',
+                                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                                fill: true,
+                                tension: 0.35,
+                                borderWidth: 2,
+                                pointRadius: 3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (ctx) => {
+                                            const item = r.revenue_trend[ctx.dataIndex];
+                                            return ` ₹${Number(ctx.parsed.y).toLocaleString()} (${item.success_count} paid, ${item.failed_count} failed)`;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { callback: v => '₹' + v } }
+                            }
+                        }
+                    });
+                }
+
+                const monthlyCtx = document.getElementById('rev-monthly-chart');
+                if (monthlyCtx && r.monthly_comparison) {
+                    revenueCharts.monthly = new Chart(monthlyCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: r.monthly_comparison.map(m => m.label),
+                            datasets: [{
+                                label: 'Monthly Revenue (₹)',
+                                data: r.monthly_comparison.map(m => m.revenue),
+                                backgroundColor: '#16a34a',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (ctx) => {
+                                            const item = r.monthly_comparison[ctx.dataIndex];
+                                            return ` ₹${Number(ctx.parsed.y).toLocaleString()} (${item.tx_count} payments)`;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { callback: v => '₹' + v } }
+                            }
+                        }
+                    });
+                }
+
+                const palette = ['#2563eb', '#16a34a', '#7c3aed', '#f59e0b', '#06b6d4', '#ec4899', '#64748b'];
+
+                const planCtx = document.getElementById('rev-plan-chart');
+                if (planCtx && r.by_plan && r.by_plan.length > 0) {
+                    revenueCharts.plan = new Chart(planCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: r.by_plan.map(p => `${p.label} (₹${Number(p.revenue).toLocaleString()})`),
+                            datasets: [{
+                                data: r.by_plan.map(p => p.revenue),
+                                backgroundColor: palette,
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                            }
+                        }
+                    });
+                }
+
+                const methodCtx = document.getElementById('rev-method-chart');
+                if (methodCtx && r.by_method && r.by_method.length > 0) {
+                    revenueCharts.method = new Chart(methodCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: r.by_method.map(m => `${m.label} (${m.tx_count})`),
+                            datasets: [{
+                                data: r.by_method.map(m => m.revenue),
+                                backgroundColor: ['#0ea5e9', '#8b5cf6', '#10b981', '#f97316', '#ef4444'],
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                            }
+                        }
+                    });
+                }
+            }
         }
 
         // 8. PAYMENT GATEWAY SETTINGS VIEW
@@ -4205,11 +4591,11 @@
         }
 
         // 12. SALES & INVOICES VIEW
-        async function loadSalesView(page = 1, search = '', shopId = '', status = '', dateFrom = '', dateTo = '') {
+        async function loadSalesView(page = 1, search = '', shopId = '', status = '', dateFrom = '', dateTo = '', sort = 'newest') {
             const content = getContentContainer();
             content.innerHTML = '<div style="padding:20px; color:#64748b;">Loading sales records...</div>';
 
-            const query = `/sales?page=${page}&search=${encodeURIComponent(search)}&shop_id=${shopId}&payment_status=${status}&date_from=${dateFrom}&date_to=${dateTo}`;
+            const query = `/sales?page=${page}&search=${encodeURIComponent(search)}&shop_id=${shopId}&payment_status=${status}&date_from=${dateFrom}&date_to=${dateTo}&sort=${sort}`;
             const res = await apiFetch(query);
             if (!res || !res.success) return;
 
@@ -4242,22 +4628,29 @@
                     <div class="table-toolbar">
                         <div style="display:flex; gap:10px; flex:1; min-width:280px;">
                             <div class="search-box" style="flex:1;">
-                                <input type="text" id="sales-search-input" placeholder="Search invoice #, customer, mobile, shop..." value="${search}" oninput="debounceSearch(() => loadSalesView(1, document.getElementById('sales-search-input').value, '${shopId}', '${status}', '${dateFrom}', '${dateTo}'))">
+                                <input type="text" id="sales-search-input" placeholder="Search invoice #, customer, mobile, shop..." value="${search}" oninput="debounceSearch(() => loadSalesView(1, document.getElementById('sales-search-input').value, '${shopId}', '${status}', '${dateFrom}', '${dateTo}', '${sort}'))">
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                            <select class="filter-select" onchange="loadSalesView(1, '${search}', this.value, '${status}', '${dateFrom}', '${dateTo}')">
+                            <select class="filter-select" onchange="loadSalesView(1, '${search}', this.value, '${status}', '${dateFrom}', '${dateTo}', '${sort}')">
                                 ${shopsOptions}
                             </select>
-                            <select class="filter-select" onchange="loadSalesView(1, '${search}', '${shopId}', this.value, '${dateFrom}', '${dateTo}')">
+                            <select class="filter-select" onchange="loadSalesView(1, '${search}', '${shopId}', this.value, '${dateFrom}', '${dateTo}', '${sort}')">
                                 <option value="">Payment Status: All</option>
                                 <option value="paid" ${status === 'paid' ? 'selected' : ''}>Paid</option>
                                 <option value="partially_paid" ${status === 'partially_paid' ? 'selected' : ''}>Partially Paid</option>
                                 <option value="due" ${status === 'due' ? 'selected' : ''}>Due / Unpaid</option>
                             </select>
-                            <input type="date" class="filter-select" value="${dateFrom}" title="From Date" onchange="loadSalesView(1, '${search}', '${shopId}', '${status}', this.value, '${dateTo}')">
-                            <input type="date" class="filter-select" value="${dateTo}" title="To Date" onchange="loadSalesView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', this.value)">
-                            ${(search || shopId || status || dateFrom || dateTo) ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="loadSalesView(1, '', '', '', '', '')">Clear Filters</button>` : ''}
+                            <select class="filter-select" onchange="loadSalesView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', '${dateTo}', this.value)">
+                                <option value="newest" ${sort === 'newest' ? 'selected' : ''}>Sort: Newest Date</option>
+                                <option value="oldest" ${sort === 'oldest' ? 'selected' : ''}>Sort: Oldest Date</option>
+                                <option value="amount_desc" ${sort === 'amount_desc' ? 'selected' : ''}>Sort: Highest Amount</option>
+                                <option value="amount_asc" ${sort === 'amount_asc' ? 'selected' : ''}>Sort: Lowest Amount</option>
+                                <option value="due_desc" ${sort === 'due_desc' ? 'selected' : ''}>Sort: Highest Due</option>
+                            </select>
+                            <input type="date" class="filter-select" value="${dateFrom}" title="From Date" onchange="loadSalesView(1, '${search}', '${shopId}', '${status}', this.value, '${dateTo}', '${sort}')">
+                            <input type="date" class="filter-select" value="${dateTo}" title="To Date" onchange="loadSalesView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', this.value, '${sort}')">
+                            ${(search || shopId || status || dateFrom || dateTo || sort !== 'newest') ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="loadSalesView(1, '', '', '', '', '', 'newest')">Clear Filters</button>` : ''}
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -4267,6 +4660,7 @@
                                 <th>Invoice #</th>
                                 <th>Shop Name</th>
                                 <th>Customer</th>
+                                <th>Items</th>
                                 <th>Sale Date</th>
                                 <th>Grand Total</th>
                                 <th>Paid</th>
@@ -4276,16 +4670,18 @@
                             </tr>
                         </thead>
                         <tbody>
-                            ${sales.length === 0 ? `<tr><td colspan="9" style="text-align:center; padding:30px; color:#94a3b8;">No sales records found matching criteria.</td></tr>` : ''}
+                            ${sales.length === 0 ? `<tr><td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">No sales records found matching criteria.</td></tr>` : ''}
                             ${sales.map(s => {
                                 const stBadge = s.payment_status === 'paid' ? 'badge-active' : (s.payment_status === 'partially_paid' ? 'badge-trial' : 'badge-inactive');
                                 const sCustName = s.customer ? s.customer.name : (s.customer_name || 'Walk-in Customer');
                                 const sCustMob = s.customer ? (s.customer.mobile || s.customer.phone || '') : (s.customer_mobile || '');
+                                const itemsCount = Array.isArray(s.items) ? s.items.length : 0;
                                 return `
                                 <tr>
                                     <td><strong><code style="color:#0284c7;">${s.invoice_number || 'INV-' + s.id}</code></strong></td>
                                     <td>${s.shop ? s.shop.name : 'Shop #' + s.shop_id}</td>
                                     <td><strong>${sCustName}</strong>${sCustMob ? `<br><span style="font-size:12px; color:#64748b;">📞 ${sCustMob}</span>` : ''}</td>
+                                    <td><span class="badge" style="background:#f1f5f9; color:#334155;">${itemsCount} item${itemsCount === 1 ? '' : 's'}</span></td>
                                     <td>${formatDate(s.sale_date || s.created_at)}</td>
                                     <td><strong>₹${parseFloat(s.grand_total).toFixed(2)}</strong></td>
                                     <td style="color:#16a34a;">₹${parseFloat(s.amount_paid).toFixed(2)}</td>
@@ -4298,7 +4694,7 @@
                         </tbody>
                     </table>
                     </div>
-                    ${renderPagination(pageData, 'loadSalesView', search, shopId, status, dateFrom, dateTo)}
+                    ${renderPagination(pageData, 'loadSalesView', search, shopId, status, dateFrom, dateTo, sort)}
                 </div>
             `;
         }
@@ -4355,17 +4751,17 @@
         }
 
         // 13. REPAIRS VIEW
-        async function loadRepairsView(page = 1, search = '', shopId = '', status = '', dateFrom = '', dateTo = '') {
+        async function loadRepairsView(page = 1, search = '', shopId = '', status = '', dateFrom = '', dateTo = '', sort = 'newest') {
             const content = getContentContainer();
             content.innerHTML = '<div style="padding:20px; color:#64748b;">Loading repair job cards...</div>';
 
-            const query = `/repairs?page=${page}&search=${encodeURIComponent(search)}&shop_id=${shopId}&status=${status}&date_from=${dateFrom}&date_to=${dateTo}`;
+            const query = `/repairs?page=${page}&search=${encodeURIComponent(search)}&shop_id=${shopId}&status=${status}&date_from=${dateFrom}&date_to=${dateTo}&sort=${sort}`;
             const res = await apiFetch(query);
             if (!res || !res.success) return;
 
             const pageData = res.data;
             const repairs = pageData.data || [];
-            const sum = pageData.summary || { total_count: 0, pending_count: 0, in_progress_count: 0, completed_count: 0, total_cost: 0, total_paid: 0 };
+            const sum = pageData.summary || { total_count: 0, pending_count: 0, in_progress_count: 0, completed_count: 0, total_cost: 0, total_paid: 0, total_images_count: 0 };
             const shopsOptions = await getShopsDropdownOptions(shopId);
 
             content.innerHTML = `
@@ -4373,7 +4769,7 @@
                     <div class="metric-card">
                         <div class="metric-title">Total Repair Jobs</div>
                         <div class="metric-value">${sum.total_count}</div>
-                        <div class="metric-sub">${sum.pending_count} Pending | ${sum.in_progress_count} In Progress</div>
+                        <div class="metric-sub">${sum.pending_count} Pending | ${sum.in_progress_count} In Progress | 📷 ${sum.total_images_count || 0} Images</div>
                     </div>
                     <div class="metric-card">
                         <div class="metric-title">Completed & Delivered</div>
@@ -4393,14 +4789,14 @@
                     <div class="table-toolbar">
                         <div style="display:flex; gap:10px; flex:1; min-width:280px;">
                             <div class="search-box" style="flex:1;">
-                                <input type="text" id="repairs-search-input" placeholder="Search job #, problem, device, customer, shop..." value="${search}" oninput="debounceSearch(() => loadRepairsView(1, document.getElementById('repairs-search-input').value, '${shopId}', '${status}', '${dateFrom}', '${dateTo}'))">
+                                <input type="text" id="repairs-search-input" placeholder="Search job #, problem, device, customer, shop..." value="${search}" oninput="debounceSearch(() => loadRepairsView(1, document.getElementById('repairs-search-input').value, '${shopId}', '${status}', '${dateFrom}', '${dateTo}', '${sort}'))">
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                            <select class="filter-select" onchange="loadRepairsView(1, '${search}', this.value, '${status}', '${dateFrom}', '${dateTo}')">
+                            <select class="filter-select" onchange="loadRepairsView(1, '${search}', this.value, '${status}', '${dateFrom}', '${dateTo}', '${sort}')">
                                 ${shopsOptions}
                             </select>
-                            <select class="filter-select" onchange="loadRepairsView(1, '${search}', '${shopId}', this.value, '${dateFrom}', '${dateTo}')">
+                            <select class="filter-select" onchange="loadRepairsView(1, '${search}', '${shopId}', this.value, '${dateFrom}', '${dateTo}', '${sort}')">
                                 <option value="">Status: All</option>
                                 <option value="received" ${status === 'received' ? 'selected' : ''}>Received</option>
                                 <option value="diagnosing" ${status === 'diagnosing' ? 'selected' : ''}>Diagnosing</option>
@@ -4409,9 +4805,17 @@
                                 <option value="delivered" ${status === 'delivered' ? 'selected' : ''}>Delivered</option>
                                 <option value="cancelled" ${status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
                             </select>
-                            <input type="date" class="filter-select" value="${dateFrom}" title="From Date" onchange="loadRepairsView(1, '${search}', '${shopId}', '${status}', this.value, '${dateTo}')">
-                            <input type="date" class="filter-select" value="${dateTo}" title="To Date" onchange="loadRepairsView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', this.value)">
-                            ${(search || shopId || status || dateFrom || dateTo) ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="loadRepairsView(1, '', '', '', '', '')">Clear Filters</button>` : ''}
+                            <select class="filter-select" onchange="loadRepairsView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', '${dateTo}', this.value)">
+                                <option value="newest" ${sort === 'newest' ? 'selected' : ''}>Sort: Newest Date</option>
+                                <option value="oldest" ${sort === 'oldest' ? 'selected' : ''}>Sort: Oldest Date</option>
+                                <option value="images_desc" ${sort === 'images_desc' ? 'selected' : ''}>Sort: Most Images</option>
+                                <option value="images_asc" ${sort === 'images_asc' ? 'selected' : ''}>Sort: Fewest Images</option>
+                                <option value="cost_desc" ${sort === 'cost_desc' ? 'selected' : ''}>Sort: Highest Cost</option>
+                                <option value="cost_asc" ${sort === 'cost_asc' ? 'selected' : ''}>Sort: Lowest Cost</option>
+                            </select>
+                            <input type="date" class="filter-select" value="${dateFrom}" title="From Date" onchange="loadRepairsView(1, '${search}', '${shopId}', '${status}', this.value, '${dateTo}', '${sort}')">
+                            <input type="date" class="filter-select" value="${dateTo}" title="To Date" onchange="loadRepairsView(1, '${search}', '${shopId}', '${status}', '${dateFrom}', this.value, '${sort}')">
+                            ${(search || shopId || status || dateFrom || dateTo || sort !== 'newest') ? `<button class="btn-sm" style="background:#e2e8f0; color:#334155;" onclick="loadRepairsView(1, '', '', '', '', '', 'newest')">Clear Filters</button>` : ''}
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -4422,6 +4826,7 @@
                                 <th>Shop Name</th>
                                 <th>Customer & Device</th>
                                 <th>Problem Description</th>
+                                <th>Images</th>
                                 <th>Received Date</th>
                                 <th>Cost</th>
                                 <th>Paid</th>
@@ -4430,7 +4835,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            ${repairs.length === 0 ? `<tr><td colspan="9" style="text-align:center; padding:30px; color:#94a3b8;">No repair jobs found matching criteria.</td></tr>` : ''}
+                            ${repairs.length === 0 ? `<tr><td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">No repair jobs found matching criteria.</td></tr>` : ''}
                             ${repairs.map(r => {
                                 const custName = r.customer ? r.customer.name : (r.customer_name || 'Walk-in Customer / N/A');
                                 const custMobile = r.customer ? (r.customer.mobile || r.customer.phone || '') : (r.customer_mobile || '');
@@ -4439,12 +4844,14 @@
                                 const devInfo = (devBrand + ' ' + devModel).trim() || 'N/A';
                                 const costVal = parseFloat(r.final_cost > 0 ? r.final_cost : r.estimated_cost);
                                 const isDelivered = r.repair_status === 'delivered' || r.repair_status === 'ready';
+                                const imgCount = Number(r.images_count || 0);
                                 return `
                                 <tr>
                                     <td><strong><code style="color:#d97706;">${r.job_number || 'JOB-' + r.id}</code></strong></td>
                                     <td>${r.shop ? r.shop.name : 'Shop #' + r.shop_id}</td>
                                     <td><strong>${custName}</strong>${custMobile ? `<br><span style="font-size:11px; color:#64748b;">📞 ${custMobile}</span>` : ''}<br><span style="font-size:11px; color:#2563eb;">📱 ${devInfo}</span></td>
                                     <td>${r.problem_description || '—'}</td>
+                                    <td><span class="badge" style="background:${imgCount > 0 ? '#e0f2fe' : '#f1f5f9'}; color:${imgCount > 0 ? '#0369a1' : '#64748b'};">📷 ${imgCount}</span></td>
                                     <td>${formatDate(r.date_received || r.created_at)}</td>
                                     <td><strong>₹${costVal.toFixed(2)}</strong></td>
                                     <td style="color:#16a34a;">₹${parseFloat(r.amount_paid).toFixed(2)}</td>
@@ -4456,7 +4863,7 @@
                         </tbody>
                     </table>
                     </div>
-                    ${renderPagination(pageData, 'loadRepairsView', search, shopId, status, dateFrom, dateTo)}
+                    ${renderPagination(pageData, 'loadRepairsView', search, shopId, status, dateFrom, dateTo, sort)}
                 </div>
             `;
         }

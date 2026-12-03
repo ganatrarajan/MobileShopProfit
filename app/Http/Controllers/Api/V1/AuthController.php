@@ -34,7 +34,7 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): JsonResponse
     {
         return DB::transaction(function () use ($request) {
-            $trialExpiry = now()->addDays(30);
+            $trialExpiry = now()->addDays(15);
 
             // 1. Create Shop Record (with 1 Staff Login and Expiry Date pre-set)
             $shop = Shop::create([
@@ -99,7 +99,7 @@ class AuthController extends Controller
     {
         if (! $this->isOtpEnabled()) {
             return DB::transaction(function () use ($request) {
-                $trialExpiry = now()->addDays(30);
+                $trialExpiry = now()->addDays(15);
 
                 $shop = Shop::create([
                     'name'                     => $request->shop_name,
@@ -226,7 +226,7 @@ class AuthController extends Controller
         $payload = $pending->payload;
 
         return DB::transaction(function () use ($payload, $pending, $request) {
-            $trialExpiry = now()->addDays(30);
+            $trialExpiry = now()->addDays(15);
 
             // 1. Create Shop Record (with 1 Staff Login and Expiry Date pre-set)
             $shop = Shop::create([
