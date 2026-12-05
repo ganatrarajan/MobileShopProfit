@@ -172,8 +172,9 @@ class StaffController extends Controller
                     'sales'        => true,
                     'repairs'      => true,
                     'purchases'    => false,
-                    'expenses'     => false,
-                    'used_mobiles' => false,
+                    'expenses'      => false,
+                    'used_mobiles'  => false,
+                    'cash_register' => false,
                 ],
                 'created_at'     => $s->created_at?->toIso8601String(),
                 'updated_at'     => $s->updated_at?->toIso8601String(),
@@ -267,8 +268,9 @@ class StaffController extends Controller
             'sales'        => true,
             'repairs'      => true,
             'purchases'    => false,
-            'expenses'     => false,
-            'used_mobiles' => false,
+            'expenses'      => false,
+            'used_mobiles'  => false,
+            'cash_register' => false,
         ];
         $permissions = isset($validated['permissions']) && is_array($validated['permissions'])
             ? array_merge($defaultPermissions, $validated['permissions'])

@@ -12,6 +12,7 @@ class RepairPart extends Model
 
     protected $fillable = [
         'repair_id',
+        'inventory_item_id',
         'part_name',
         'quantity',
         'cost_price',
@@ -20,6 +21,7 @@ class RepairPart extends Model
     ];
 
     protected $casts = [
+        'inventory_item_id' => 'integer',
         'cost_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
         'quantity' => 'integer',
@@ -28,5 +30,10 @@ class RepairPart extends Model
     public function repair(): BelongsTo
     {
         return $this->belongsTo(Repair::class);
+    }
+
+    public function inventoryItem(): BelongsTo
+    {
+        return $this->belongsTo(InventoryItem::class);
     }
 }
