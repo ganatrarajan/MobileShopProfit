@@ -9,6 +9,7 @@ use App\Http\Requests\StoreInventoryItemRequest;
 use App\Http\Requests\UpdateInventoryItemRequest;
 use App\Http\Resources\InventoryItemResource;
 use App\Http\Resources\StockMovementResource;
+use App\Models\InventoryCustomOption;
 use App\Models\InventoryItem;
 use App\Models\InventorySerial;
 use App\Models\StockMovement;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class InventoryItemController extends Controller
 {
@@ -625,6 +627,107 @@ class InventoryItemController extends Controller
         return response()->json([
             'in_stock' => false,
             'message' => 'IMEI is available to add.',
+        ]);
+    }
+
+    /**
+     * Get saved custom dropdown options for the current shop account.
+     */
+    public function getCustomOptions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $shopId = $user->shop_id ?? $user->shop->id ?? null;
+
+        $grouped = [
+            'accessory_category' => [],
+            'spare_part_category' => [],
+            'mobile_brand' => [],
+            'mobile_model' => [],
+        ];
+
+        if (!$shopId || !Schema::hasTable('inventory_custom_options')) {
+            return response()->json([
+                'success' => true,
+                'data' => $grouped,
+            ]);
+        }
+
+        $rows = InventoryCustomOption::where('shop_id', $shopId)
+            ->orderByDesc('id')
+            ->get(['option_type', 'parent_key', 'value']);
+
+        $modelsByBrand = [];
+        foreach ($rows as $row) {
+            if ($row->option_type === 'mobile_model') {
+                $brandKey = strtolower(trim((string) ($row->parent_key ?? '')));
+                if ($brandKey !== '') {
+                    $modelsByBrand[$brandKey] ??= [];
+                    if (!in_array($row->value, $modelsByBrand[$brandKey], true)) {
+                        $modelsByBrand[$brandKey][] = $row->value;
+                    }
+                }
+            } elseif (array_key_exists($row->option_type, $grouped)) {
+                if (!in_array($row->value, $grouped[$row->option_type], true)) {
+                    $grouped[$row->option_type][] = $row->value;
+                }
+            }
+        }
+
+        $grouped['mobile_model'] = $modelsByBrand;
+
+        return response()->json([
+            'success' => true,
+            'data' => $grouped,
+        ]);
+    }
+
+    /**
+     * Store a custom dropdown option for the current shop account.
+     */
+    public function storeCustomOption(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $shopId = $user->shop_id ?? $user->shop->id ?? null;
+
+        if (!$shopId) {
+            return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
+        }
+
+        $validated = $request->validate([
+            'option_type' => 'required|in:accessory_category,spare_part_category,mobile_brand,mobile_model',
+            'parent_key' => 'nullable|string|max:120',
+            'value' => 'required|string|max:150',
+        ]);
+
+        if (!Schema::hasTable('inventory_custom_options')) {
+            return response()->json(['success' => true, 'message' => 'Saved locally.']);
+        }
+
+        $optionType = $validated['option_type'];
+        $parentKey = isset($validated['parent_key']) && trim($validated['parent_key']) !== ''
+            ? strtolower(trim($validated['parent_key']))
+            : null;
+        $value = trim($validated['value']);
+
+        $exists = InventoryCustomOption::where('shop_id', $shopId)
+            ->where('option_type', $optionType)
+            ->when($parentKey !== null, fn ($q) => $q->where('parent_key', $parentKey), fn ($q) => $q->whereNull('parent_key'))
+            ->whereRaw('LOWER(value) = ?', [strtolower($value)])
+            ->exists();
+
+        if (!$exists) {
+            InventoryCustomOption::create([
+                'shop_id' => $shopId,
+                'option_type' => $optionType,
+                'parent_key' => $parentKey,
+                'value' => $value,
+                'created_by' => $user->id,
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Custom option saved.',
         ]);
     }
 }

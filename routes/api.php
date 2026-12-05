@@ -311,6 +311,8 @@ Route::prefix('v1')->group(function () {
 
         // Inventory Module
         Route::get('/inventory/check-imei', [InventoryItemController::class, 'checkImei']);
+        Route::get('/inventory/custom-options', [InventoryItemController::class, 'getCustomOptions']);
+        Route::post('/inventory/custom-options', [InventoryItemController::class, 'storeCustomOption']);
         Route::post('/inventory/{id}/stock', [InventoryItemController::class, 'addStock']);
         Route::post('/inventory/{id}/adjustment', [InventoryItemController::class, 'adjustStock']);
         Route::get('/inventory/{id}/movements', [InventoryItemController::class, 'movements']);

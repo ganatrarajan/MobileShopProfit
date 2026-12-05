@@ -19,6 +19,17 @@ use Illuminate\Support\Facades\Hash;
 
 class CashRegisterController extends Controller
 {
+    private function checkPermission($user): ?JsonResponse
+    {
+        if ($user->role !== 'owner' && !$user->hasPermission('cash_register')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to access Cash & Money Management.',
+            ], 403);
+        }
+        return null;
+    }
+
     private function isCashMethod(?string $method): bool
     {
         $m = strtolower(trim((string) $method));
@@ -314,6 +325,9 @@ class CashRegisterController extends Controller
     public function summary(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
         if (!$shopId) {
             return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
@@ -346,6 +360,9 @@ class CashRegisterController extends Controller
     public function openDay(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
         if (!$shopId) {
             return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
@@ -388,6 +405,9 @@ class CashRegisterController extends Controller
     public function addTransaction(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
         if (!$shopId) {
             return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
@@ -454,6 +474,9 @@ class CashRegisterController extends Controller
     public function deleteTransaction(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
 
         $tx = CashTransaction::forShop($shopId)->find($id);
@@ -478,6 +501,9 @@ class CashRegisterController extends Controller
     public function closeDay(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
         if (!$shopId) {
             return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
@@ -582,6 +608,9 @@ class CashRegisterController extends Controller
     public function history(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($deny = $this->checkPermission($user)) {
+            return $deny;
+        }
         $shopId = $user->shop_id ?? $user->shop?->id;
         if (!$shopId) {
             return response()->json(['success' => false, 'message' => 'No active shop associated with user.'], 400);
