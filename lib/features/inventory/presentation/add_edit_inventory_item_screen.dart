@@ -8,6 +8,7 @@ import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../device/data/device_repository.dart';
+import '../data/inventory_custom_options_storage.dart';
 import '../data/inventory_presets.dart';
 import '../data/inventory_repository.dart';
 import '../models/inventory_item.dart';
@@ -27,6 +28,8 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
   final _formKey = GlobalKey<FormState>();
   final _inventoryRepository = InventoryRepository();
   final _deviceRepo = DeviceRepository();
+  final _customOptionsStorage = InventoryCustomOptionsStorage();
+  InventoryCustomOptionsData _customOptions = const InventoryCustomOptionsData();
   final ScrollController _scrollController = ScrollController();
 
   final Map<String, String> _fieldErrors = {};
@@ -109,30 +112,58 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
     '1 TB',
   ];
 
+  Future<void> _loadCustomOptions() async {
+    final local = await _customOptionsStorage.getLocalOptions();
+    if (mounted) {
+      setState(() {
+        _customOptions = local;
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(local.mobileBrands, _catalogBrands);
+        if (_brandController.text.trim().isNotEmpty) {
+          _catalogModels = InventoryCustomOptionsStorage.mergeOptions(
+            local.modelsForBrand(_brandController.text),
+            _catalogModels,
+          );
+        }
+      });
+    }
+    final synced = await _customOptionsStorage.syncFromServer();
+    if (mounted) {
+      setState(() {
+        _customOptions = synced;
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(synced.mobileBrands, _catalogBrands);
+        if (_brandController.text.trim().isNotEmpty) {
+          _catalogModels = InventoryCustomOptionsStorage.mergeOptions(
+            synced.modelsForBrand(_brandController.text),
+            _catalogModels,
+          );
+        }
+      });
+    }
+  }
+
   Future<void> _fetchBrandsCatalog() async {
     setState(() => _isLoadingBrands = true);
     final response = await _deviceRepo.getDeviceBrands();
     if (mounted) {
       setState(() {
         _isLoadingBrands = false;
-        if (response.success && response.data != null && response.data!.isNotEmpty) {
-          _catalogBrands = response.data!;
-        } else {
-          _catalogBrands = [
-            'Apple',
-            'Samsung',
-            'OnePlus',
-            'Vivo',
-            'Oppo',
-            'Realme',
-            'Xiaomi',
-            'Poco',
-            'Motorola',
-            'Google',
-            'IQOO',
-            'Nothing',
-          ];
-        }
+        final defaults = (response.success && response.data != null && response.data!.isNotEmpty)
+            ? response.data!
+            : [
+                'Apple',
+                'Samsung',
+                'OnePlus',
+                'Vivo',
+                'Oppo',
+                'Realme',
+                'Xiaomi',
+                'Poco',
+                'Motorola',
+                'Google',
+                'IQOO',
+                'Nothing',
+              ];
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(_customOptions.mobileBrands, defaults);
       });
     }
   }
@@ -140,15 +171,17 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
   Future<void> _fetchModelsCatalog(String brand) async {
     setState(() {
       _isLoadingModels = true;
-      _catalogModels = [];
+      _catalogModels = _customOptions.modelsForBrand(brand);
     });
     final response = await _deviceRepo.getDeviceModels(brand);
     if (mounted) {
       setState(() {
         _isLoadingModels = false;
-        if (response.success && response.data != null) {
-          _catalogModels = response.data!;
-        }
+        final defaults = (response.success && response.data != null) ? response.data! : <String>[];
+        _catalogModels = InventoryCustomOptionsStorage.mergeOptions(
+          _customOptions.modelsForBrand(brand),
+          defaults,
+        );
       });
     }
   }
@@ -269,13 +302,14 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
 
     if (item != null) {
       _itemType = item.itemType;
-      if (item.itemType == 'accessory' && InventoryPresets.accessoryPresets.containsKey(item.category)) {
+      if (item.itemType == 'accessory' && item.category.isNotEmpty && item.category != 'Accessories') {
         _selectedAccessoryCategory = item.category;
-      } else if (item.itemType == 'spare_part' && InventoryPresets.sparePartPresets.containsKey(item.category)) {
+      } else if (item.itemType == 'spare_part' && item.category.isNotEmpty && item.category != 'Spare Parts') {
         _selectedSparePartCategory = item.category;
       }
     }
 
+    _loadCustomOptions();
     _fetchBrandsCatalog();
     if (_brandController.text.isNotEmpty) {
       _fetchModelsCatalog(_brandController.text);
@@ -368,15 +402,25 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
               final selected = await AppSearchableBottomSheet.show(
                 context,
                 title: 'Select Accessory Category',
-                options: InventoryPresets.accessoryPresets.keys.toList(),
+                options: InventoryCustomOptionsStorage.mergeOptions(
+                  _customOptions.accessoryCategories,
+                  InventoryPresets.accessoryPresets.keys.toList(),
+                ),
                 selectedValues: _selectedAccessoryCategory != null ? [_selectedAccessoryCategory!] : [],
                 searchHint: 'Search category (Chargers, Cables, Glass)...',
                 addCustomHint: '+ Add Custom Category',
                 onAddCustomOption: (custom) async {
-                  setState(() {
-                    _selectedAccessoryCategory = custom;
-                    _categoryController.text = custom;
-                  });
+                  final updated = await _customOptionsStorage.saveCustomOption(
+                    optionType: InventoryCustomOptionsStorage.typeAccessoryCategory,
+                    value: custom,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _customOptions = updated;
+                      _selectedAccessoryCategory = custom;
+                      _categoryController.text = custom;
+                    });
+                  }
                 },
               );
               if (selected != null && selected is String && selected.isNotEmpty) {
@@ -485,15 +529,25 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
               final selected = await AppSearchableBottomSheet.show(
                 context,
                 title: 'Select Spare Part Component',
-                options: InventoryPresets.sparePartPresets.keys.toList(),
+                options: InventoryCustomOptionsStorage.mergeOptions(
+                  _customOptions.sparePartCategories,
+                  InventoryPresets.sparePartPresets.keys.toList(),
+                ),
                 selectedValues: _selectedSparePartCategory != null ? [_selectedSparePartCategory!] : [],
                 searchHint: 'Search component (Display, Battery, CC Board)...',
                 addCustomHint: '+ Add Custom Component',
                 onAddCustomOption: (custom) async {
-                  setState(() {
-                    _selectedSparePartCategory = custom;
-                    _categoryController.text = custom;
-                  });
+                  final updated = await _customOptionsStorage.saveCustomOption(
+                    optionType: InventoryCustomOptionsStorage.typeSparePartCategory,
+                    value: custom,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _customOptions = updated;
+                      _selectedSparePartCategory = custom;
+                      _categoryController.text = custom;
+                    });
+                  }
                 },
               );
               if (selected != null && selected is String && selected.isNotEmpty) {
@@ -619,8 +673,15 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
       searchHint: 'Search mobile brand...',
       addCustomHint: '+ Add Custom Brand',
       onAddCustomOption: (custom) async {
-        if (!_catalogBrands.contains(custom)) {
-          setState(() => _catalogBrands.insert(0, custom));
+        final updated = await _customOptionsStorage.saveCustomOption(
+          optionType: InventoryCustomOptionsStorage.typeMobileBrand,
+          value: custom,
+        );
+        if (mounted) {
+          setState(() {
+            _customOptions = updated;
+            _catalogBrands = InventoryCustomOptionsStorage.mergeOptions([custom], _catalogBrands);
+          });
         }
       },
     );
@@ -652,8 +713,17 @@ class _AddEditInventoryItemScreenState extends State<AddEditInventoryItemScreen>
       searchHint: 'Search model name...',
       addCustomHint: '+ Add Custom Model',
       onAddCustomOption: (custom) async {
-        if (!_catalogModels.contains(custom)) {
-          setState(() => _catalogModels.insert(0, custom));
+        final brand = _brandController.text.trim();
+        final updated = await _customOptionsStorage.saveCustomOption(
+          optionType: InventoryCustomOptionsStorage.typeMobileModel,
+          parentKey: brand,
+          value: custom,
+        );
+        if (mounted) {
+          setState(() {
+            _customOptions = updated;
+            _catalogModels = InventoryCustomOptionsStorage.mergeOptions([custom], _catalogModels);
+          });
         }
       },
     );

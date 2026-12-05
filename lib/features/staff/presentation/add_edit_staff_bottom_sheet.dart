@@ -58,22 +58,22 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
     {
       'title': 'Manager',
       'icon': Icons.admin_panel_settings_outlined,
-      'perms': {'sales': true, 'repairs': true, 'purchases': true, 'expenses': true, 'used_mobiles': true},
+      'perms': {'sales': true, 'repairs': true, 'purchases': true, 'expenses': true, 'used_mobiles': true, 'cash_register': true},
     },
     {
       'title': 'Sales & Billing',
       'icon': Icons.point_of_sale_rounded,
-      'perms': {'sales': true, 'repairs': false, 'purchases': false, 'expenses': false, 'used_mobiles': true},
+      'perms': {'sales': true, 'repairs': false, 'purchases': false, 'expenses': false, 'used_mobiles': true, 'cash_register': false},
     },
     {
       'title': 'Cashier',
       'icon': Icons.payments_outlined,
-      'perms': {'sales': true, 'repairs': false, 'purchases': false, 'expenses': true, 'used_mobiles': false},
+      'perms': {'sales': true, 'repairs': false, 'purchases': false, 'expenses': true, 'used_mobiles': false, 'cash_register': false},
     },
     {
       'title': 'Service Advisor',
       'icon': Icons.support_agent_rounded,
-      'perms': {'sales': true, 'repairs': true, 'purchases': false, 'expenses': false, 'used_mobiles': false},
+      'perms': {'sales': true, 'repairs': true, 'purchases': false, 'expenses': false, 'used_mobiles': false, 'cash_register': false},
     },
     {
       'title': 'Custom / Other',
@@ -88,6 +88,7 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
     'purchases': false,
     'expenses': false,
     'used_mobiles': false,
+    'cash_register': false,
   };
 
   @override
@@ -902,6 +903,15 @@ class _AddEditStaffBottomSheetState extends State<AddEditStaffBottomSheet> {
                               icon: Icons.phone_android_rounded,
                               color: const Color(0xFF14B8A6),
                             ),
+                            const SizedBox(height: 8),
+                            _buildModernPermTile(
+                              isDark: isDark,
+                              keyName: 'cash_register',
+                              title: 'Cash & Money Register',
+                              subtitle: 'View daily cash/online register, add entries & close day',
+                              icon: Icons.point_of_sale_rounded,
+                              color: const Color(0xFF0D9488),
+                            ),
                           ],
                         ),
                       ),
@@ -1321,6 +1331,7 @@ class StaffCredentialsBottomSheet extends StatelessWidget {
     if (permissions['purchases'] == true) activeModules.add('📦 Stock');
     if (permissions['expenses'] == true) activeModules.add('💸 Expenses');
     if (permissions['used_mobiles'] == true) activeModules.add('📱 Used Mobiles');
+    if (permissions['cash_register'] == true) activeModules.add('💰 Cash Register');
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),

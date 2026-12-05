@@ -7,6 +7,7 @@ import '../../../../core/widgets/barcode_scanner_screen.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../../device/data/device_repository.dart';
+import '../../data/inventory_custom_options_storage.dart';
 import '../../data/inventory_presets.dart';
 import '../../data/inventory_repository.dart';
 import '../../models/inventory_item.dart';
@@ -113,6 +114,8 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
 
   final InventoryRepository _inventoryRepository = InventoryRepository();
   final DeviceRepository _deviceRepo = DeviceRepository();
+  final InventoryCustomOptionsStorage _customOptionsStorage = InventoryCustomOptionsStorage();
+  InventoryCustomOptionsData _customOptions = const InventoryCustomOptionsData();
 
   List<String> _catalogBrands = [];
   List<String> _catalogModels = [];
@@ -146,6 +149,7 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
     if (widget.isFromPurchase) {
       _openingStockController.text = '0';
     }
+    _loadCustomOptions();
     _fetchBrandsCatalog();
   }
 
@@ -168,30 +172,46 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
     super.dispose();
   }
 
+  Future<void> _loadCustomOptions() async {
+    final local = await _customOptionsStorage.getLocalOptions();
+    if (mounted) {
+      setState(() {
+        _customOptions = local;
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(local.mobileBrands, _catalogBrands);
+      });
+    }
+    final synced = await _customOptionsStorage.syncFromServer();
+    if (mounted) {
+      setState(() {
+        _customOptions = synced;
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(synced.mobileBrands, _catalogBrands);
+      });
+    }
+  }
+
   Future<void> _fetchBrandsCatalog() async {
     setState(() => _isLoadingBrands = true);
     final response = await _deviceRepo.getDeviceBrands();
     if (mounted) {
       setState(() {
         _isLoadingBrands = false;
-        if (response.success && response.data != null && response.data!.isNotEmpty) {
-          _catalogBrands = response.data!;
-        } else {
-          _catalogBrands = [
-            'Apple',
-            'Samsung',
-            'OnePlus',
-            'Vivo',
-            'Oppo',
-            'Realme',
-            'Xiaomi',
-            'Poco',
-            'Motorola',
-            'Google',
-            'IQOO',
-            'Nothing',
-          ];
-        }
+        final defaults = (response.success && response.data != null && response.data!.isNotEmpty)
+            ? response.data!
+            : [
+                'Apple',
+                'Samsung',
+                'OnePlus',
+                'Vivo',
+                'Oppo',
+                'Realme',
+                'Xiaomi',
+                'Poco',
+                'Motorola',
+                'Google',
+                'IQOO',
+                'Nothing',
+              ];
+        _catalogBrands = InventoryCustomOptionsStorage.mergeOptions(_customOptions.mobileBrands, defaults);
       });
     }
   }
@@ -199,15 +219,17 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
   Future<void> _fetchModelsCatalog(String brand) async {
     setState(() {
       _isLoadingModels = true;
-      _catalogModels = [];
+      _catalogModels = _customOptions.modelsForBrand(brand);
     });
     final response = await _deviceRepo.getDeviceModels(brand);
     if (mounted) {
       setState(() {
         _isLoadingModels = false;
-        if (response.success && response.data != null) {
-          _catalogModels = response.data!;
-        }
+        final defaults = (response.success && response.data != null) ? response.data! : <String>[];
+        _catalogModels = InventoryCustomOptionsStorage.mergeOptions(
+          _customOptions.modelsForBrand(brand),
+          defaults,
+        );
       });
     }
   }
@@ -300,12 +322,24 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
               final selected = await AppSearchableBottomSheet.show(
                 context,
                 title: 'Select Accessory Category',
-                options: InventoryPresets.accessoryPresets.keys.toList(),
+                options: InventoryCustomOptionsStorage.mergeOptions(
+                  _customOptions.accessoryCategories,
+                  InventoryPresets.accessoryPresets.keys.toList(),
+                ),
                 selectedValues: _selectedAccessoryCategory != null ? [_selectedAccessoryCategory!] : [],
                 searchHint: 'Search category (Chargers, Cables, Glass)...',
                 addCustomHint: '+ Add Custom Category',
                 onAddCustomOption: (custom) async {
-                  setState(() => _selectedAccessoryCategory = custom);
+                  final updated = await _customOptionsStorage.saveCustomOption(
+                    optionType: InventoryCustomOptionsStorage.typeAccessoryCategory,
+                    value: custom,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _customOptions = updated;
+                      _selectedAccessoryCategory = custom;
+                    });
+                  }
                 },
               );
               if (selected != null && selected is String && selected.isNotEmpty) {
@@ -408,12 +442,24 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
               final selected = await AppSearchableBottomSheet.show(
                 context,
                 title: 'Select Component Type',
-                options: InventoryPresets.sparePartPresets.keys.toList(),
+                options: InventoryCustomOptionsStorage.mergeOptions(
+                  _customOptions.sparePartCategories,
+                  InventoryPresets.sparePartPresets.keys.toList(),
+                ),
                 selectedValues: _selectedSparePartCategory != null ? [_selectedSparePartCategory!] : [],
                 searchHint: 'Search component (Display, Battery, CC Board)...',
                 addCustomHint: '+ Add Custom Component',
                 onAddCustomOption: (custom) async {
-                  setState(() => _selectedSparePartCategory = custom);
+                  final updated = await _customOptionsStorage.saveCustomOption(
+                    optionType: InventoryCustomOptionsStorage.typeSparePartCategory,
+                    value: custom,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _customOptions = updated;
+                      _selectedSparePartCategory = custom;
+                    });
+                  }
                 },
               );
               if (selected != null && selected is String && selected.isNotEmpty) {
@@ -498,8 +544,15 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
       searchHint: 'Search mobile brand...',
       addCustomHint: '+ Add Custom Brand',
       onAddCustomOption: (custom) async {
-        if (!_catalogBrands.contains(custom)) {
-          setState(() => _catalogBrands.insert(0, custom));
+        final updated = await _customOptionsStorage.saveCustomOption(
+          optionType: InventoryCustomOptionsStorage.typeMobileBrand,
+          value: custom,
+        );
+        if (mounted) {
+          setState(() {
+            _customOptions = updated;
+            _catalogBrands = InventoryCustomOptionsStorage.mergeOptions([custom], _catalogBrands);
+          });
         }
       },
     );
@@ -531,8 +584,17 @@ class _QuickAddInventoryModalState extends State<QuickAddInventoryModal> {
       searchHint: 'Search model name...',
       addCustomHint: '+ Add Custom Model',
       onAddCustomOption: (custom) async {
-        if (!_catalogModels.contains(custom)) {
-          setState(() => _catalogModels.insert(0, custom));
+        final brand = _brandController.text.trim();
+        final updated = await _customOptionsStorage.saveCustomOption(
+          optionType: InventoryCustomOptionsStorage.typeMobileModel,
+          parentKey: brand,
+          value: custom,
+        );
+        if (mounted) {
+          setState(() {
+            _customOptions = updated;
+            _catalogModels = InventoryCustomOptionsStorage.mergeOptions([custom], _catalogModels);
+          });
         }
       },
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/profit_visibility_service.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../core/storage/auth_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../referral/presentation/refer_and_earn_screen.dart';
 import '../../../shop/presentation/digital_visiting_card_screen.dart';
@@ -284,12 +285,18 @@ class DashboardDrawer extends StatelessWidget {
               Navigator.pushNamed(context, AppRoutes.expenses);
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.point_of_sale_rounded, color: Colors.teal),
-            title: const Text('Cash & Money Register', style: textStyle),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushNamed(context, AppRoutes.cashRegister);
+          FutureBuilder<bool>(
+            future: AuthStorage().hasPermission('cash_register'),
+            builder: (context, snap) {
+              if (snap.data != true) return const SizedBox.shrink();
+              return ListTile(
+                leading: const Icon(Icons.point_of_sale_rounded, color: Colors.teal),
+                title: const Text('Cash & Money Register', style: textStyle),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushNamed(context, AppRoutes.cashRegister);
+                },
+              );
             },
           ),
           ListTile(

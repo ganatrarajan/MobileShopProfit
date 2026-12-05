@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/whatsapp_helper.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../cash_register/presentation/cash_register_screen.dart';
 import '../../settings/presentation/widgets/app_lock_dialog.dart';
 import '../../settings/presentation/widgets/change_password_dialog.dart';
 import '../../technician/presentation/technician_my_work_screen.dart';
@@ -125,6 +126,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
     final hasSales = perms['sales'] == true || perms['sales'] == 1 || perms['sales'].toString() == 'true';
     final hasPurchases = perms['purchases'] == true || perms['purchases'] == 1 || perms['purchases'].toString() == 'true';
     final hasUsed = perms['used_mobiles'] == true || perms['used_mobiles'] == 1 || perms['used_mobiles'].toString() == 'true';
+    final hasCashRegister = AuthStorage.hasModulePermission(_user, 'cash_register');
     final isTechnician = _user?['role']?.toString().toLowerCase() == 'technician';
 
     return Scaffold(
@@ -246,6 +248,62 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
               const SizedBox(height: 16),
             ],
 
+            // 2b. Cash & Money Register Quick Access (when permitted)
+            if (hasCashRegister) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CashRegisterScreen()),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D9488).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF0D9488).withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0D9488).withOpacity(0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.point_of_sale_rounded, color: Color(0xFF0D9488), size: 22),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cash & Money Register',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Open daily cash book, online collection & entries',
+                              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF0D9488), size: 16),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // 3. Active Permissions Card
             const Text(
               'Your Assigned Permissions',
@@ -282,6 +340,13 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                     title: 'Used Mobiles',
                     isActive: hasUsed,
                     activeColor: Colors.purple,
+                  ),
+                  const Divider(height: 16),
+                  _buildPermStatusRow(
+                    icon: Icons.point_of_sale_rounded,
+                    title: 'Cash & Money Register',
+                    isActive: hasCashRegister,
+                    activeColor: const Color(0xFF0D9488),
                   ),
                 ],
               ),

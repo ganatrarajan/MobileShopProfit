@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/storage/auth_storage.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../cash_register/presentation/cash_register_screen.dart';
 import '../../purchase/presentation/purchase_list_screen.dart';
 import '../../repair/presentation/repair_list_screen.dart';
 import '../../sales/presentation/sales_list_screen.dart';
@@ -123,6 +124,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       final hasSales = perms['sales'] == true || perms['sales'] == 1 || perms['sales'].toString() == 'true';
       final hasPurchases = perms['purchases'] == true || perms['purchases'] == 1 || perms['purchases'].toString() == 'true';
       final hasUsed = perms['used_mobiles'] == true || perms['used_mobiles'] == 1 || perms['used_mobiles'].toString() == 'true';
+      final hasCashRegister = AuthStorage.hasModulePermission(user, 'cash_register');
 
       final List<_NavTabItem> staffTabs = [];
 
@@ -173,6 +175,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           icon: const Icon(Icons.inventory_2_outlined),
           activeIcon: const Icon(Icons.inventory_2_rounded),
           page: PurchaseListScreen(key: _purchaseListKey),
+        ));
+      }
+
+      if (hasCashRegister) {
+        staffTabs.add(_NavTabItem(
+          id: 'cash_register',
+          label: 'Cash',
+          icon: const Icon(Icons.point_of_sale_outlined),
+          activeIcon: const Icon(Icons.point_of_sale_rounded),
+          page: const CashRegisterScreen(),
         ));
       }
 

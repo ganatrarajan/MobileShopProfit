@@ -111,8 +111,14 @@ class DashboardScreenState extends State<DashboardScreen> {
   final SaleRepository _saleRepo = SaleRepository();
   final CashRegisterRepository _cashRepo = CashRegisterRepository();
   CashRegisterSummary? _cashSummary;
+  bool _hasCashRegisterAccess = false;
 
   Future<void> _fetchCashSummary() async {
+    final allowed = await AuthStorage().hasPermission('cash_register');
+    if (mounted && _hasCashRegisterAccess != allowed) {
+      setState(() => _hasCashRegisterAccess = allowed);
+    }
+    if (!allowed) return;
     final res = await _cashRepo.getSummary();
     if (mounted && res.success && res.data != null) {
       setState(() => _cashSummary = res.data);
@@ -957,8 +963,10 @@ class DashboardScreenState extends State<DashboardScreen> {
                           _buildNoPeriodRecordsBanner(),
 
                         // 0. Today's Cash & Money Register Quick Banner
-                        _buildCashRegisterTopCard(),
-                        const SizedBox(height: 14),
+                        if (_hasCashRegisterAccess) ...[
+                          _buildCashRegisterTopCard(),
+                          const SizedBox(height: 14),
+                        ],
 
                         // 1. Financial Overview & Net Profit Card
                         _buildFinancialSummaryCard(_dashboardData!.financialOverview),
@@ -3884,15 +3892,17 @@ class DashboardScreenState extends State<DashboardScreen> {
           onTap: () => NavUtils.pushNamed(context, AppRoutes.warranties),
         ),
         const SizedBox(height: 10),
-        _buildModuleCard(
-          title: 'Cash & Money Register',
-          desc: 'Daily opening & closing cash, online collection & day book',
-          icon: Icons.point_of_sale_rounded,
-          color: const Color(0xFF0D9488),
-          isNew: true,
-          onTap: () => NavUtils.pushNamed(context, AppRoutes.cashRegister),
-        ),
-        const SizedBox(height: 10),
+        if (_hasCashRegisterAccess) ...[
+          _buildModuleCard(
+            title: 'Cash & Money Register',
+            desc: 'Daily opening & closing cash, online collection & day book',
+            icon: Icons.point_of_sale_rounded,
+            color: const Color(0xFF0D9488),
+            isNew: true,
+            onTap: () => NavUtils.pushNamed(context, AppRoutes.cashRegister),
+          ),
+          const SizedBox(height: 10),
+        ],
         _buildModuleCard(
           title: 'Reports & Business Analytics',
           desc: 'Sales reports, repair stats, expense summary & CSV exports',
