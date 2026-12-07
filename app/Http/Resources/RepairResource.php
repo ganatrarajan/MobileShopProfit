@@ -29,6 +29,7 @@ class RepairResource extends JsonResource
             'job_number' => $this->job_number,
             'date_received' => $this->date_received?->format('Y-m-d'),
             'expected_delivery_date' => $this->expected_delivery_date?->format('Y-m-d'),
+            'expected_delivery_time' => $this->expected_delivery_time,
             'delivered_date' => $this->delivered_date?->toIso8601String(),
             'problem_description' => $this->problem_description,
             'device_condition' => $this->device_condition ?? [],

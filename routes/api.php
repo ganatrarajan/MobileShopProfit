@@ -105,6 +105,7 @@ Route::prefix('v1')->group(function () {
         // Admin Shop Management
         Route::get('/shops', [AdminShopController::class, 'index']);
         Route::get('/shops/{id}', [AdminShopController::class, 'show']);
+        Route::get('/shops/{id}/tab/{tab}', [AdminShopController::class, 'tabData']);
         Route::post('/shops/{id}/toggle-status', [AdminShopController::class, 'toggleStatus']);
         Route::post('/shops/{id}/staff-limit', [AdminShopController::class, 'updateStaffLimit']);
         Route::post('/shops/{id}/web-access', [AdminShopController::class, 'updateWebAccess']);
@@ -221,6 +222,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', EnsureShopIsActive::class])->group(function () {
         // Dashboard Endpoint
         Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/staff-dashboard', [DashboardController::class, 'staffDashboard']);
         Route::get('/profit-ledger', [ProfitLedgerController::class, 'index']);
 
         // Auth User Profile & Password Change

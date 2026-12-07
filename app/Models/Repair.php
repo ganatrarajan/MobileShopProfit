@@ -25,6 +25,7 @@ class Repair extends Model
         'job_number',
         'date_received',
         'expected_delivery_date',
+        'expected_delivery_time',
         'delivered_date',
         'problem_description',
         'device_condition',

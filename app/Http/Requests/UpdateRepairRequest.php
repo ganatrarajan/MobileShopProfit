@@ -29,6 +29,7 @@ class UpdateRepairRequest extends FormRequest
             'device_photo_back' => ['nullable', 'string'],
             'customer_photo' => ['nullable', 'string'],
             'expected_delivery_date' => ['nullable', 'date'],
+            'expected_delivery_time' => ['nullable', 'string', 'max:10'],
             'estimated_cost' => ['nullable', 'numeric', 'min:0'],
             'final_cost' => ['nullable', 'numeric', 'min:0'],
             'labour_cost' => ['nullable', 'numeric', 'min:0'],

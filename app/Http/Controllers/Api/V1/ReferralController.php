@@ -86,11 +86,11 @@ class ReferralController extends Controller
             ->where('type', 'debit')
             ->sum('points');
 
-        // Referred shops + proper details (name, owner, city, phone, status, last payment, all payments)
+        // Referred shops + proper details (name, owner, city, phone, status, last app open, plan & payment status, payments)
         $referredShops = Shop::where('referred_by_shop_id', $shop->id)
-            ->with(['subscriptions.plan'])
+            ->with(['subscriptions.plan', 'user'])
             ->orderByDesc('created_at')
-            ->get(['id', 'name', 'owner_name', 'phone', 'city', 'status', 'created_at']);
+            ->get(['id', 'user_id', 'name', 'owner_name', 'phone', 'city', 'status', 'last_mobile_login_at', 'last_web_login_at', 'created_at']);
 
         $referredShopIds = $referredShops->pluck('id')->all();
 
@@ -189,15 +189,44 @@ class ReferralController extends Controller
                 ];
             }
 
-            // Active plan status
+            // Active / Trial / Expired plan status + End date
             $latestSub = $rs->subscriptions->sortByDesc('id')->first();
-            $planStatus = 'No Active Plan';
-            if ($latestSub && $latestSub->status === 'active' && $latestSub->expiry_date && $latestSub->expiry_date->isFuture()) {
-                $planName = $latestSub->plan?->name ?? 'Plan';
-                $planStatus = "Active ({$planName})";
-            } elseif ($latestSub) {
-                $planStatus = 'Expired';
+            $planState = 'no_plan';
+            $planStatus = 'No Plan';
+            $paymentTypeLabel = 'No Plan';
+            $planEndDate = null;
+
+            if ($latestSub) {
+                $planEndDate = $latestSub->expiry_date?->format('d M Y');
+                $isTrial = (bool) $latestSub->is_trial
+                    || strtolower((string) $latestSub->payment_status) === 'free'
+                    || strtolower((string) $latestSub->status) === 'trial';
+                $isExpired = strtolower((string) $latestSub->status) === 'expired'
+                    || ($latestSub->expiry_date && $latestSub->expiry_date->isPast());
+
+                if ($isExpired) {
+                    $planState = 'expired';
+                    $planStatus = 'Expired';
+                    $paymentTypeLabel = $isTrial ? 'Free Trial Expired' : 'Paid Plan Expired';
+                } elseif ($isTrial) {
+                    $planState = 'free_trial';
+                    $planStatus = 'Free Use (Trial)';
+                    $paymentTypeLabel = 'Free Use (Trial)';
+                } else {
+                    $planState = 'active_paid';
+                    $planName = $latestSub->plan?->name ?? 'Paid Plan';
+                    $planStatus = "Active ({$planName})";
+                    $paymentTypeLabel = 'Paid Plan';
+                }
             }
+
+            // Last app open date & time
+            $lastOpenRaw = $rs->last_mobile_login_at
+                ?? $rs->user?->last_app_opened_at
+                ?? $rs->last_web_login_at;
+            $lastAppOpenAt = $lastOpenRaw
+                ? \Carbon\Carbon::parse($lastOpenRaw)->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A')
+                : null;
 
             return [
                 'id'                      => $rs->id,
@@ -207,6 +236,10 @@ class ReferralController extends Controller
                 'city'                    => $rs->city ?: 'Not Specified',
                 'status'                  => $rs->status ?: 'active',
                 'plan_status'             => $planStatus,
+                'plan_state'              => $planState,
+                'payment_type_label'      => $paymentTypeLabel,
+                'plan_end_date'           => $planEndDate,
+                'last_app_open_at'        => $lastAppOpenAt,
                 'joined_at'               => $rs->created_at?->format('d M Y'),
                 'total_commission_earned' => round($totalEarnedFromShop, 2),
                 'last_payment'            => $lastPayment,

@@ -20,6 +20,7 @@ class StoreRepairRequest extends FormRequest
             'technician_earning' => ['nullable', 'numeric', 'min:0'],
             'date_received' => ['nullable', 'date'],
             'expected_delivery_date' => ['nullable', 'date'],
+            'expected_delivery_time' => ['nullable', 'string', 'max:10'],
             'problem_description' => ['required', 'string', 'max:2000'],
             'device_condition' => ['nullable', 'array'],
             'device_condition.*' => ['string', 'max:100'],
