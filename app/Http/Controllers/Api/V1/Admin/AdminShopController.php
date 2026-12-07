@@ -20,6 +20,7 @@ use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
 
 class AdminShopController extends Controller
@@ -86,22 +87,28 @@ class AdminShopController extends Controller
     {
         $shop = Shop::with([
             'user',
-            'users',
             'latestSubscription.plan',
             'latestPaymentTransaction.plan',
-            'subscriptions.plan',
         ])->find($id);
 
         if (! $shop) {
             return $this->errorResponse('Shop not found', 404);
         }
 
-        // Calculate counts without global shop scope
+        // Fast lightweight counts for Overview & tab badges (heavy lists are lazy-loaded per tab with pagination)
         $customersCount = Customer::withoutGlobalScope('shop')->where('shop_id', $id)->count();
         $repairsCount = Repair::withoutGlobalScope('shop')->where('shop_id', $id)->count();
         $salesCount = Sale::withoutGlobalScope('shop')->where('shop_id', $id)->count();
         $devicesCount = Device::withoutGlobalScope('shop')->where('shop_id', $id)->count();
         $inventoryCount = InventoryItem::withoutGlobalScope('shop')->where('shop_id', $id)->count();
+        $techniciansCount = Technician::withoutGlobalScope('shop')->where('shop_id', $id)->count();
+
+        $staffRowsCount = Staff::withoutGlobalScope('shop')->where('shop_id', $id)->count();
+        $staffUserIds = Staff::withoutGlobalScope('shop')->where('shop_id', $id)->whereNotNull('user_id')->pluck('user_id')->toArray();
+        $standaloneStaffCount = User::where('shop_id', $id)
+            ->where('role', 'staff')
+            ->when(! empty($staffUserIds), fn($q) => $q->whereNotIn('id', $staffUserIds))
+            ->count();
 
         $shopData = $shop->toArray();
         $shopData['customers_count'] = $customersCount;
@@ -109,124 +116,176 @@ class AdminShopController extends Controller
         $shopData['sales_count'] = $salesCount;
         $shopData['devices_count'] = $devicesCount;
         $shopData['inventory_items_count'] = $inventoryCount;
-
-        // Fetch repair technicians for this shop (repair specialist metrics only, no logins)
-        $technicians = Technician::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->orderByDesc('id')
-            ->get()
-            ->map(function ($tech) {
-                return [
-                    'id' => $tech->id,
-                    'name' => $tech->name,
-                    'mobile' => $tech->mobile,
-                    'specialization' => $tech->specialization,
-                    'is_active' => (bool) $tech->is_active,
-                    'created_at' => $tech->created_at ? $tech->created_at->toIso8601String() : null,
-                    'repairs_count' => Repair::withoutGlobalScope('shop')->where('technician_id', $tech->id)->count(),
-                    'total_earnings' => (float) Repair::withoutGlobalScope('shop')->where('technician_id', $tech->id)->sum('technician_earning'),
-                    'total_paid' => (float) TechnicianPayment::withoutGlobalScope('shop')->where('technician_id', $tech->id)->sum('amount'),
-                ];
-            });
-
-        $shopData['technicians'] = $technicians;
-        $shopData['technicians_count'] = $technicians->count();
-
-        // Fetch staff members (app login accounts with role, credentials, and permissions)
-        $staffMembers = Staff::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->with('user')
-            ->orderByDesc('id')
-            ->get()
-            ->map(function ($st) {
-                $user = $st->user;
-                return [
-                    'id' => $st->id,
-                    'user_id' => $st->user_id,
-                    'name' => $st->name,
-                    'mobile' => $st->mobile,
-                    'email' => $st->email,
-                    'designation' => $st->designation,
-                    'salary' => $st->salary !== null ? (float) $st->salary : null,
-                    'salary_type' => $st->salary_type ?: 'monthly',
-                    'address' => $st->address,
-                    'joining_date' => $st->joining_date ? Carbon::parse($st->joining_date)->format('Y-m-d') : null,
-                    'is_active' => (bool) $st->is_active,
-                    'login_mobile' => $user ? ($user->mobile ?: $user->phone) : $st->mobile,
-                    'plain_password' => $user ? $user->plain_password : null,
-                    'permissions' => $st->permissions ?: ($user ? $user->permissions : []),
-                    'created_at' => $st->created_at ? $st->created_at->toIso8601String() : null,
-                ];
-            });
-
-        // Also check if there are legacy staff Users in this shop without Staff row
-        $existingStaffUserIds = $staffMembers->pluck('user_id')->filter()->toArray();
-        $standaloneStaffUsers = User::where('shop_id', $id)
-            ->where('role', 'staff')
-            ->whereNotIn('id', $existingStaffUserIds)
-            ->get()
-            ->map(function ($u) {
-                return [
-                    'id' => null,
-                    'user_id' => $u->id,
-                    'name' => $u->name,
-                    'mobile' => $u->mobile ?: $u->phone,
-                    'email' => $u->email,
-                    'designation' => 'Staff',
-                    'salary' => null,
-                    'salary_type' => 'monthly',
-                    'address' => null,
-                    'joining_date' => null,
-                    'is_active' => true,
-                    'login_mobile' => $u->mobile ?: $u->phone,
-                    'plain_password' => $u->plain_password,
-                    'permissions' => $u->permissions ?: [],
-                    'created_at' => $u->created_at ? $u->created_at->toIso8601String() : null,
-                ];
-            });
-
-        $allStaff = $staffMembers->concat($standaloneStaffUsers)->values();
-        $shopData['staff'] = $allStaff;
-        $shopData['staff_count'] = $allStaff->count();
-        $shopData['staff_logins_count'] = Staff::forShop($id)->where('is_active', true)->whereNotNull('user_id')->count();
-        $shopData['all_staff_users'] = $allStaff;
-
-        // Fetch recent records for deep-dive tabs
-        $shopData['recent_sales'] = Sale::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->with(['customer' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed(), 'items'])
-            ->orderByDesc('id')
-            ->take(15)
-            ->get();
-
-        $shopData['recent_repairs'] = Repair::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->with([
-                'customer' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed(),
-                'device' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed(),
-                'technician',
-            ])
-            ->orderByDesc('id')
-            ->take(15)
-            ->get();
-
-        $shopData['recent_customers'] = Customer::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->latest()
-            ->take(10)
-            ->get();
-
-        $shopData['recent_inventory'] = InventoryItem::withoutGlobalScope('shop')
-            ->where('shop_id', $id)
-            ->latest()
-            ->take(10)
-            ->get();
+        $shopData['technicians_count'] = $techniciansCount;
+        $shopData['staff_count'] = $staffRowsCount + $standaloneStaffCount;
+        $shopData['staff_logins_count'] = Staff::withoutGlobalScope('shop')->where('shop_id', $id)->where('is_active', true)->whereNotNull('user_id')->count();
 
         // Fallback for mobile and email from shop phone or owner user record
         $shopData['contact_mobile'] = $shop->phone ?: ($shop->mobile ?: ($shop->user ? ($shop->user->mobile ?: $shop->user->phone) : null));
         $shopData['contact_email'] = $shop->email ?: ($shop->user ? $shop->user->email : null);
 
         return $this->successResponse($shopData, 'Shop details retrieved');
+    }
+
+    /**
+     * Lazy-loaded paginated data for a specific Shop Directory detail tab.
+     */
+    public function tabData(Request $request, $id, string $tab): JsonResponse
+    {
+        $shop = Shop::find($id);
+        if (! $shop) {
+            return $this->errorResponse('Shop not found', 404);
+        }
+
+        $perPage = min(max((int) $request->input('per_page', 10), 5), 50);
+        $page = max((int) $request->input('page', 1), 1);
+
+        switch ($tab) {
+            case 'staff':
+                $staffMembers = Staff::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->with('user')
+                    ->orderByDesc('id')
+                    ->get()
+                    ->map(function ($st) {
+                        $user = $st->user;
+                        return [
+                            'id' => $st->id,
+                            'user_id' => $st->user_id,
+                            'name' => $st->name,
+                            'mobile' => $st->mobile,
+                            'email' => $st->email,
+                            'designation' => $st->designation,
+                            'salary' => $st->salary !== null ? (float) $st->salary : null,
+                            'salary_type' => $st->salary_type ?: 'monthly',
+                            'address' => $st->address,
+                            'joining_date' => $st->joining_date ? Carbon::parse($st->joining_date)->format('Y-m-d') : null,
+                            'is_active' => (bool) $st->is_active,
+                            'login_mobile' => $user ? ($user->mobile ?: $user->phone) : $st->mobile,
+                            'plain_password' => $user ? $user->plain_password : null,
+                            'permissions' => $st->permissions ?: ($user ? $user->permissions : []),
+                            'created_at' => $st->created_at ? $st->created_at->toIso8601String() : null,
+                        ];
+                    });
+
+                $existingStaffUserIds = $staffMembers->pluck('user_id')->filter()->toArray();
+                $standaloneStaffUsers = User::where('shop_id', $id)
+                    ->where('role', 'staff')
+                    ->when(! empty($existingStaffUserIds), fn($q) => $q->whereNotIn('id', $existingStaffUserIds))
+                    ->orderByDesc('id')
+                    ->get()
+                    ->map(function ($u) {
+                        return [
+                            'id' => null,
+                            'user_id' => $u->id,
+                            'name' => $u->name,
+                            'mobile' => $u->mobile ?: $u->phone,
+                            'email' => $u->email,
+                            'designation' => 'Staff',
+                            'salary' => null,
+                            'salary_type' => 'monthly',
+                            'address' => null,
+                            'joining_date' => null,
+                            'is_active' => true,
+                            'login_mobile' => $u->mobile ?: $u->phone,
+                            'plain_password' => $u->plain_password,
+                            'permissions' => $u->permissions ?: [],
+                            'created_at' => $u->created_at ? $u->created_at->toIso8601String() : null,
+                        ];
+                    });
+
+                $allStaff = $staffMembers->concat($standaloneStaffUsers)->values();
+                $total = $allStaff->count();
+                $items = $allStaff->forPage($page, $perPage)->values();
+                $paginator = new LengthAwarePaginator($items, $total, $perPage, $page, [
+                    'path' => $request->url(),
+                    'query' => $request->query(),
+                ]);
+
+                return $this->successResponse($paginator, 'Shop staff retrieved');
+
+            case 'technicians':
+                $paginator = Technician::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->orderByDesc('id')
+                    ->paginate($perPage);
+
+                $techIds = $paginator->getCollection()->pluck('id')->all();
+                $repairAgg = empty($techIds) ? collect() : Repair::withoutGlobalScope('shop')
+                    ->whereIn('technician_id', $techIds)
+                    ->selectRaw('technician_id, COUNT(*) as repairs_count, COALESCE(SUM(technician_earning), 0) as total_earnings')
+                    ->groupBy('technician_id')
+                    ->get()
+                    ->keyBy('technician_id');
+
+                $paidAgg = empty($techIds) ? collect() : TechnicianPayment::withoutGlobalScope('shop')
+                    ->whereIn('technician_id', $techIds)
+                    ->selectRaw('technician_id, COALESCE(SUM(amount), 0) as total_paid')
+                    ->groupBy('technician_id')
+                    ->get()
+                    ->keyBy('technician_id');
+
+                $paginator->setCollection(
+                    $paginator->getCollection()->map(function ($tech) use ($repairAgg, $paidAgg) {
+                        $r = $repairAgg->get($tech->id);
+                        $p = $paidAgg->get($tech->id);
+                        return [
+                            'id' => $tech->id,
+                            'name' => $tech->name,
+                            'mobile' => $tech->mobile,
+                            'specialization' => $tech->specialization,
+                            'is_active' => (bool) $tech->is_active,
+                            'created_at' => $tech->created_at ? $tech->created_at->toIso8601String() : null,
+                            'repairs_count' => $r ? (int) $r->repairs_count : 0,
+                            'total_earnings' => $r ? (float) $r->total_earnings : 0.0,
+                            'total_paid' => $p ? (float) $p->total_paid : 0.0,
+                        ];
+                    })
+                );
+
+                return $this->successResponse($paginator, 'Shop technicians retrieved');
+
+            case 'sales':
+                $paginator = Sale::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->with(['customer' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed()])
+                    ->orderByDesc('id')
+                    ->paginate($perPage);
+
+                return $this->successResponse($paginator, 'Shop sales retrieved');
+
+            case 'repairs':
+                $paginator = Repair::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->with([
+                        'customer' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed(),
+                        'device' => fn($q) => $q->withoutGlobalScope('shop')->withTrashed(),
+                        'technician',
+                    ])
+                    ->orderByDesc('id')
+                    ->paginate($perPage);
+
+                return $this->successResponse($paginator, 'Shop repairs retrieved');
+
+            case 'customers':
+                $paginator = Customer::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->orderByDesc('id')
+                    ->paginate($perPage);
+
+                return $this->successResponse($paginator, 'Shop customers retrieved');
+
+            case 'inventory':
+                $paginator = InventoryItem::withoutGlobalScope('shop')
+                    ->where('shop_id', $id)
+                    ->orderByDesc('id')
+                    ->paginate($perPage);
+
+                return $this->successResponse($paginator, 'Shop inventory retrieved');
+
+            default:
+                return $this->errorResponse('Invalid shop tab', 404);
+        }
     }
 
     /**

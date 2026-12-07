@@ -1858,6 +1858,7 @@
             const data = await apiFetch(`/shops/${id}`);
             if (!data.success) return;
             const s = data.data;
+            window._currentShopModal = { id: s.id, data: s, loadedTabs: {} };
 
             const mob = s.contact_mobile || s.phone || s.mobile || (s.user ? (s.user.mobile || s.user.phone) : 'N/A');
             const email = s.contact_email || s.email || (s.user ? s.user.email : 'N/A');
@@ -1866,12 +1867,12 @@
                 <div style="font-size:13px; line-height:1.5;">
                     <div style="display:flex; gap:8px; border-bottom:1px solid #e2e8f0; margin-bottom:16px; padding-bottom:10px; overflow-x:auto;">
                         <button id="shop-tab-btn-overview" class="btn-sm" style="background:#2563eb; color:white; border-color:#2563eb;" onclick="switchShopTab('overview')">📋 Overview</button>
-                        <button id="shop-tab-btn-staff" class="btn-sm" onclick="switchShopTab('staff')">👥 Staff Members (${(s.staff || []).length})</button>
-                        <button id="shop-tab-btn-technicians" class="btn-sm" onclick="switchShopTab('technicians')">🧰 Technicians (${(s.technicians || []).length})</button>
-                        <button id="shop-tab-btn-sales" class="btn-sm" onclick="switchShopTab('sales')">🛒 Sales (${s.sales_count})</button>
-                        <button id="shop-tab-btn-repairs" class="btn-sm" onclick="switchShopTab('repairs')">🔧 Repairs (${s.repairs_count})</button>
-                        <button id="shop-tab-btn-customers" class="btn-sm" onclick="switchShopTab('customers')">👥 Customers (${s.customers_count})</button>
-                        <button id="shop-tab-btn-inventory" class="btn-sm" onclick="switchShopTab('inventory')">📦 Stock (${s.inventory_items_count})</button>
+                        <button id="shop-tab-btn-staff" class="btn-sm" onclick="switchShopTab('staff')">👥 Staff Members (${s.staff_count ?? 0})</button>
+                        <button id="shop-tab-btn-technicians" class="btn-sm" onclick="switchShopTab('technicians')">🧰 Technicians (${s.technicians_count ?? 0})</button>
+                        <button id="shop-tab-btn-sales" class="btn-sm" onclick="switchShopTab('sales')">🛒 Sales (${s.sales_count ?? 0})</button>
+                        <button id="shop-tab-btn-repairs" class="btn-sm" onclick="switchShopTab('repairs')">🔧 Repairs (${s.repairs_count ?? 0})</button>
+                        <button id="shop-tab-btn-customers" class="btn-sm" onclick="switchShopTab('customers')">👥 Customers (${s.customers_count ?? 0})</button>
+                        <button id="shop-tab-btn-inventory" class="btn-sm" onclick="switchShopTab('inventory')">📦 Stock (${s.inventory_items_count ?? 0})</button>
                     </div>
 
                     <div id="shop-tab-overview">
@@ -1977,9 +1978,9 @@
                                 </div>
                                 <div style="font-size:12px; color:#64748b; margin-top:3px; display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
                                     <span>Allowed Quota: <strong style="color:#0f172a;">${s.effective_max_staff || 0} Logins</strong></span> &bull; 
-                                    <span>Active Staff Logins: <strong style="color:#2563eb;">${(s.staff || []).filter(x => x.is_active).length}</strong></span> &bull; 
-                                    <span>Total Staff: <strong style="color:#0f172a;">${(s.staff || []).length}</strong></span>
-                                    ${(s.staff || []).filter(x => x.is_active).length >= (s.effective_max_staff || 0) && (s.effective_max_staff || 0) > 0 ? '<span class="badge badge-inactive">Quota Full</span>' : ''}
+                                    <span>Active Staff Logins: <strong style="color:#2563eb;">${s.staff_logins_count ?? 0}</strong></span> &bull; 
+                                    <span>Total Staff: <strong style="color:#0f172a;">${s.staff_count ?? 0}</strong></span>
+                                    ${(s.staff_logins_count ?? 0) >= (s.effective_max_staff || 0) && (s.effective_max_staff || 0) > 0 ? '<span class="badge badge-inactive">Quota Full</span>' : ''}
                                     ${s.custom_staff_valid_until ? (new Date(s.custom_staff_valid_until) < new Date() ? '<span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:700;">🔴 Staff Expired</span>' : `<span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">⏱️ Valid until ${formatDate(s.custom_staff_valid_until)}</span>`) : ''}
                                 </div>
                             </div>
@@ -1992,86 +1993,7 @@
                                 </button>
                             </div>
                         </div>
-
-                        ${(s.staff || []).length === 0 ? `
-                            <div style="text-align:center; padding:32px 16px; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px; background:#fafafa;">
-                                <div style="font-size:32px; margin-bottom:6px;">👥</div>
-                                <div style="font-weight:600; color:#475569; font-size:14px;">No Staff Accounts Added</div>
-                                <div style="font-size:12px; color:#94a3b8; margin-top:2px;">This shop owner has not created any staff logins yet.</div>
-                                <div style="margin-top:12px;">
-                                    <button type="button" class="btn-sm" style="background:#10b981; color:white; border-color:#10b981; padding:6px 14px; font-weight:600;" onclick="openAdminAddStaffModal(${s.id}, '${s.name ? s.name.replace(/'/g, "\\'") : ''}')">
-                                        ➕ Add First Staff Member
-                                    </button>
-                                </div>
-                            </div>
-                        ` : `
-                            <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-                                <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
-                                    <thead>
-                                        <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
-                                            <th style="padding:10px 12px; white-space:nowrap;">Staff Name & Role</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Mobile (Login ID)</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Plain Password</th>
-                                            <th style="padding:10px 12px; min-width:140px;">Module Permissions</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Salary / Joining</th>
-                                            <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${(s.staff || []).map((st) => {
-                                            const p = st.permissions || {};
-                                            const permBadges = [];
-                                            if (p.sales) permBadges.push('<span class="badge" style="background:#dbeafe; color:#1e40af; font-size:10px; padding:2px 6px;">🛒 Sales</span>');
-                                            if (p.repairs) permBadges.push('<span class="badge" style="background:#fef3c7; color:#92400e; font-size:10px; padding:2px 6px;">🔧 Repairs</span>');
-                                            if (p.stock || p.purchases) permBadges.push('<span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:10px; padding:2px 6px;">📦 Stock</span>');
-                                            if (p.expenses) permBadges.push('<span class="badge" style="background:#fce7f3; color:#9d174d; font-size:10px; padding:2px 6px;">💸 Expenses</span>');
-                                            if (p.used_mobiles) permBadges.push('<span class="badge" style="background:#dcfce7; color:#166534; font-size:10px; padding:2px 6px;">📱 Used</span>');
-                                            if (p.customers) permBadges.push('<span class="badge" style="background:#f3e8ff; color:#6b21a8; font-size:10px; padding:2px 6px;">👥 Customers</span>');
-
-                                            return `
-                                            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding:10px 12px; vertical-align:top;">
-                                                    <strong style="color:#0f172a; font-size:13px;">${st.name}</strong>
-                                                    <div style="color:#64748b; font-size:11px; margin-top:2px;">💼 ${st.designation || 'Staff'}</div>
-                                                    <div style="color:#94a3b8; font-size:10.5px; margin-top:3px;">Added: ${st.created_at ? formatDate(st.created_at) : 'N/A'}</div>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    <a href="tel:${st.mobile}" style="color:#2563eb; text-decoration:none; font-weight:600;">📱 ${st.mobile || '—'}</a>
-                                                    ${st.email ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">✉️ ${st.email}</div>` : ''}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    ${st.plain_password ? `
-                                                        <span style="font-family:monospace; background:#e0e7ff; color:#3730a3; padding:3px 8px; border:1px solid #c7d2fe; border-radius:4px; font-weight:700; font-size:12px; letter-spacing:0.5px;">${st.plain_password}</span>
-                                                    ` : '<span style="color:#94a3b8; font-size:12px;">••••••••</span>'}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top;">
-                                                    ${permBadges.length > 0 ? permBadges.join(' ') : '<span style="color:#94a3b8; font-size:11px;">Default</span>'}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    ${st.salary ? `<div><strong>₹${parseFloat(st.salary).toFixed(2)}</strong> <span style="font-size:10.5px; color:#64748b;">/${st.salary_type || 'mo'}</span></div>` : '<div style="color:#94a3b8;">No salary set</div>'}
-                                                    ${st.joining_date ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">Joined: ${st.joining_date}</div>` : ''}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;">
-                                                    <button type="button" class="badge ${st.is_active ? 'badge-active' : 'badge-inactive'}" style="cursor:pointer; border:none; padding:3px 8px;" onclick="adminToggleStaffStatus(${s.id}, ${st.id})" title="Click to ${st.is_active ? 'Block Login' : 'Activate Login'}">
-                                                        ${st.is_active ? '🟢 Active' : '🔴 Inactive'}
-                                                    </button>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap;">
-                                                    <button type="button" class="btn-sm" style="padding:3px 8px; font-size:11px; margin-right:4px;" onclick='openAdminEditStaffModal(${s.id}, ${JSON.stringify(st).replace(/'/g, "&#39;")})' title="Edit Staff Details">
-                                                        ✏️ Edit
-                                                    </button>
-                                                    <button type="button" class="btn-sm" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; padding:3px 8px; font-size:11px;" onclick="adminDeleteStaff(${s.id}, ${st.id}, '${st.name ? st.name.replace(/'/g, "\\'") : 'Staff'}')" title="Delete Staff Member">
-                                                        🗑️
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                            `;
-                                        }).join('')}
-                                    </tbody>
-                                </table>
-                            </div>
-                        `}
+                        <div id="shop-tab-staff-body"></div>
                     </div>
 
                     <div id="shop-tab-technicians" style="display:none;">
@@ -2081,197 +2003,28 @@
                                     <span>🧰</span> Repair Technicians (Shop Floor Specialists)
                                 </div>
                                 <div style="font-size:12px; color:#64748b; margin-top:3px;">
-                                    <span>Total Technicians: <strong style="color:#0f172a;">${(s.technicians || []).length}</strong></span> &bull; 
+                                    <span>Total Technicians: <strong style="color:#0f172a;">${s.technicians_count ?? 0}</strong></span> &bull; 
                                     <span style="color:#059669; font-weight:600;">Unlimited & Free (For assigning repair tickets, earnings & payouts)</span>
                                 </div>
                             </div>
                         </div>
-
-                        ${(s.technicians || []).length === 0 ? `
-                            <div style="text-align:center; padding:32px 16px; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px; background:#fafafa;">
-                                <div style="font-size:32px; margin-bottom:6px;">🧰</div>
-                                <div style="font-weight:600; color:#475569; font-size:14px;">No Technicians Added</div>
-                                <div style="font-size:12px; color:#94a3b8; margin-top:2px;">This shop owner has not added any technicians yet.</div>
-                            </div>
-                        ` : `
-                            <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-                                <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
-                                    <thead>
-                                        <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
-                                            <th style="padding:10px 12px; white-space:nowrap;">Technician Name</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Contact Phone</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Specialization</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Repairs Count</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total Earnings</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total Paid</th>
-                                            <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${(s.technicians || []).map((t) => `
-                                            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding:10px 12px; vertical-align:top;">
-                                                    <strong style="color:#0f172a; font-size:13px;">${t.name}</strong>
-                                                    <div style="color:#94a3b8; font-size:10.5px; margin-top:3px;">Added: ${t.created_at ? formatDate(t.created_at) : 'N/A'}</div>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    <a href="tel:${t.mobile}" style="color:#2563eb; text-decoration:none; font-weight:600;">📞 ${t.mobile || '—'}</a>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    <span class="badge badge-purple" style="font-size:11px; padding:3px 8px;">🔧 ${t.specialization || 'General Repair'}</span>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap;">
-                                                    <strong>${t.repairs_count || 0} jobs</strong>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; color:#059669; font-weight:700;">
-                                                    ₹${parseFloat(t.total_earnings || 0).toFixed(2)}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; color:#2563eb; font-weight:600;">
-                                                    ₹${parseFloat(t.total_paid || 0).toFixed(2)}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;">
-                                                    <span class="badge ${t.is_active ? 'badge-active' : 'badge-inactive'}">${t.is_active ? 'Active' : 'Inactive'}</span>
-                                                </td>
-                                            </tr>
-                                        `).join('')}
-                                    </tbody>
-                                </table>
-                            </div>
-                        `}
+                        <div id="shop-tab-technicians-body"></div>
                     </div>
 
                     <div id="shop-tab-sales" style="display:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                            <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Recent Sales Invoices</h4>
-                            <span style="font-size:12px; color:#64748b;">Showing latest ${(s.recent_sales || []).length} of ${s.sales_count}</span>
-                        </div>
-                        ${(s.recent_sales || []).length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No sales logged yet for this shop.</p>' : `
-                            <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-                                <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
-                                    <thead>
-                                        <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px;">
-                                            <th style="padding:10px 12px; white-space:nowrap;">Invoice #</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Customer</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Date</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total</th>
-                                            <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${s.recent_sales.map(rs => {
-                                            const isPaid = (rs.payment_status || '').toLowerCase() === 'paid';
-                                            const isPartial = (rs.payment_status || '').toLowerCase() === 'partial';
-                                            const badgeCls = isPaid ? 'badge-active' : (isPartial ? 'badge-trial' : 'badge-inactive');
-                                            return `
-                                            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding:10px 12px; white-space:nowrap;"><strong style="font-family:monospace; color:#0f172a;">${rs.invoice_number || 'INV-' + rs.id}</strong></td>
-                                                <td style="padding:10px 12px; white-space:nowrap;">${rs.customer ? rs.customer.name : (rs.customer_name || 'Walk-in Customer')}</td>
-                                                <td style="padding:10px 12px; white-space:nowrap; color:#64748b;">${formatDate(rs.sale_date || rs.created_at)}</td>
-                                                <td style="padding:10px 12px; text-align:right; white-space:nowrap; font-weight:700; color:#0f172a;">₹${parseFloat(rs.grand_total).toFixed(2)}</td>
-                                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;"><span class="badge ${badgeCls}">${(rs.payment_status || '').toUpperCase()}</span></td>
-                                            </tr>
-                                            `;
-                                        }).join('')}
-                                    </tbody>
-                                </table>
-                            </div>
-                        `}
+                        <div id="shop-tab-sales-body"></div>
                     </div>
 
                     <div id="shop-tab-repairs" style="display:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                            <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Recent Repair Jobs</h4>
-                            <span style="font-size:12px; color:#64748b;">Showing latest ${(s.recent_repairs || []).length} of ${s.repairs_count}</span>
-                        </div>
-                        ${(s.recent_repairs || []).length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No repair jobs logged yet for this shop.</p>' : `
-                            <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-                                <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
-                                    <thead>
-                                        <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px;">
-                                            <th style="padding:10px 12px; white-space:nowrap;">Job #</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Customer & Contact</th>
-                                            <th style="padding:10px 12px; white-space:nowrap;">Device</th>
-                                            <th style="padding:10px 12px; min-width:180px;">Problem</th>
-                                            <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Cost</th>
-                                            <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${s.recent_repairs.map(rr => {
-                                            const rcName = rr.customer ? rr.customer.name : (rr.customer_name || 'Walk-in Customer');
-                                            const rcMobile = rr.customer ? (rr.customer.mobile || rr.customer.phone || '') : '';
-                                            const rdInfo = rr.device ? `${rr.device.brand || ''} ${rr.device.model || ''}`.trim() : 'N/A';
-                                            const costVal = parseFloat(rr.final_cost > 0 ? rr.final_cost : (rr.estimated_cost || 0)).toFixed(2);
-                                            const statusLower = (rr.repair_status || '').toLowerCase();
-                                            let badgeClass = 'badge-trial';
-                                            if (['delivered', 'completed'].includes(statusLower)) badgeClass = 'badge-active';
-                                            else if (['cancelled', 'unrepairable', 'cannot_repair'].includes(statusLower)) badgeClass = 'badge-inactive';
-                                            else if (['ready'].includes(statusLower)) badgeClass = 'badge-blue';
-                                            else if (['in_progress'].includes(statusLower)) badgeClass = 'badge-trial';
-
-                                            return `
-                                            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding:10px 12px; white-space:nowrap; vertical-align:top;">
-                                                    <strong style="color:#0f172a; font-family:monospace; font-size:12.5px;">${rr.job_number || 'JOB-' + rr.id}</strong>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    <strong style="color:#0f172a;">${rcName}</strong>
-                                                    ${rcMobile ? `<br><a href="tel:${rcMobile}" style="font-size:11px; color:#2563eb; text-decoration:none; display:inline-block; margin-top:2px;">📞 ${rcMobile}</a>` : ''}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
-                                                    <span style="color:#334155; font-weight:500;">📱 ${rdInfo}</span>
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; color:#475569; line-height:1.4;">
-                                                    ${rr.problem_description || '—'}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; font-weight:700; color:#0f172a;">
-                                                    ₹${costVal}
-                                                </td>
-                                                <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;">
-                                                    <span class="badge ${badgeClass}">${(rr.repair_status || '').toUpperCase()}</span>
-                                                </td>
-                                            </tr>
-                                            `;
-                                        }).join('')}
-                                    </tbody>
-                                </table>
-                            </div>
-                        `}
+                        <div id="shop-tab-repairs-body"></div>
                     </div>
 
                     <div id="shop-tab-customers" style="display:none;">
-                        <h4 style="font-size:13px; font-weight:700; margin-bottom:8px;">Recent Customers</h4>
-                        ${(s.recent_customers || []).length === 0 ? '<p style="color:#94a3b8;">No customers registered for this shop.</p>' : `
-                            <ul style="list-style:none; padding:0;">
-                                ${s.recent_customers.map(rc => `
-                                    <li style="padding:8px 12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
-                                        <span><strong>${rc.name}</strong> (${rc.mobile})</span>
-                                        <span style="color:#64748b; font-size:11px;">Added ${formatDate(rc.created_at)}</span>
-                                    </li>
-                                `).join('')}
-                            </ul>
-                        `}
+                        <div id="shop-tab-customers-body"></div>
                     </div>
 
                     <div id="shop-tab-inventory" style="display:none;">
-                        <h4 style="font-size:13px; font-weight:700; margin-bottom:8px;">Recent Stock Items</h4>
-                        ${(s.recent_inventory || []).length === 0 ? '<p style="color:#94a3b8;">No inventory items for this shop.</p>' : `
-                            <table style="width:100%; border-collapse:collapse; font-size:12px;">
-                                <thead>
-                                    <tr style="background:#f8fafc;"><th>Item Name</th><th>SKU</th><th>Stock</th><th>Price</th></tr>
-                                </thead>
-                                <tbody>
-                                    ${s.recent_inventory.map(ri => `
-                                        <tr>
-                                            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${ri.name}</td>
-                                            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${ri.sku || '—'}</td>
-                                            <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${ri.current_stock}</strong></td>
-                                            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">₹${parseFloat(ri.selling_price).toFixed(2)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        `}
+                        <div id="shop-tab-inventory-body"></div>
                     </div>
                 </div>
             `, '920px');
@@ -2295,6 +2048,313 @@
                     }
                 }
             });
+
+            if (tab !== 'overview' && window._currentShopModal && !window._currentShopModal.loadedTabs[tab]) {
+                loadShopTabPage(1, tab, window._currentShopModal.id);
+            }
+        }
+
+        async function loadShopTabPage(page, tab, shopId) {
+            const bodyEl = document.getElementById(`shop-tab-${tab}-body`);
+            if (!bodyEl) return;
+
+            bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:#64748b; font-size:13px;">Loading ${tab}...</div>`;
+            const res = await apiFetch(`/shops/${shopId}/tab/${tab}?page=${page}&per_page=10`);
+            if (!res.success || !res.data) {
+                bodyEl.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626; font-size:13px;">Failed to load ${tab}.</div>`;
+                return;
+            }
+
+            if (window._currentShopModal && window._currentShopModal.id === shopId) {
+                window._currentShopModal.loadedTabs[tab] = true;
+            }
+
+            const pageData = res.data;
+            const rows = pageData.data || [];
+            const s = (window._currentShopModal && window._currentShopModal.data) ? window._currentShopModal.data : { id: shopId, name: '' };
+
+            if (tab === 'staff') {
+                if (rows.length === 0) {
+                    bodyEl.innerHTML = `
+                        <div style="text-align:center; padding:32px 16px; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px; background:#fafafa;">
+                            <div style="font-size:32px; margin-bottom:6px;">👥</div>
+                            <div style="font-weight:600; color:#475569; font-size:14px;">No Staff Accounts Added</div>
+                            <div style="font-size:12px; color:#94a3b8; margin-top:2px;">This shop owner has not created any staff logins yet.</div>
+                            <div style="margin-top:12px;">
+                                <button type="button" class="btn-sm" style="background:#10b981; color:white; border-color:#10b981; padding:6px 14px; font-weight:600;" onclick="openAdminAddStaffModal(${s.id}, '${s.name ? s.name.replace(/'/g, "\\'") : ''}')">
+                                    ➕ Add First Staff Member
+                                </button>
+                            </div>
+                        </div>`;
+                    return;
+                }
+                bodyEl.innerHTML = `
+                    <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+                            <thead>
+                                <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
+                                    <th style="padding:10px 12px; white-space:nowrap;">Staff Name & Role</th>
+                                    <th style="padding:10px 12px; white-space:nowrap;">Mobile (Login ID)</th>
+                                    <th style="padding:10px 12px; white-space:nowrap;">Plain Password</th>
+                                    <th style="padding:10px 12px; min-width:140px;">Module Permissions</th>
+                                    <th style="padding:10px 12px; white-space:nowrap;">Salary / Joining</th>
+                                    <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
+                                    <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows.map((st) => {
+                                    const p = st.permissions || {};
+                                    const permBadges = [];
+                                    if (p.sales) permBadges.push('<span class="badge" style="background:#dbeafe; color:#1e40af; font-size:10px; padding:2px 6px;">🛒 Sales</span>');
+                                    if (p.repairs) permBadges.push('<span class="badge" style="background:#fef3c7; color:#92400e; font-size:10px; padding:2px 6px;">🔧 Repairs</span>');
+                                    if (p.stock || p.purchases) permBadges.push('<span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:10px; padding:2px 6px;">📦 Stock</span>');
+                                    if (p.expenses) permBadges.push('<span class="badge" style="background:#fce7f3; color:#9d174d; font-size:10px; padding:2px 6px;">💸 Expenses</span>');
+                                    if (p.used_mobiles) permBadges.push('<span class="badge" style="background:#dcfce7; color:#166534; font-size:10px; padding:2px 6px;">📱 Used</span>');
+                                    if (p.customers) permBadges.push('<span class="badge" style="background:#f3e8ff; color:#6b21a8; font-size:10px; padding:2px 6px;">👥 Customers</span>');
+                                    if (p.cash_register) permBadges.push('<span class="badge" style="background:#ccfbf1; color:#0f766e; font-size:10px; padding:2px 6px;">💰 Cash</span>');
+
+                                    return `
+                                    <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                        <td style="padding:10px 12px; vertical-align:top;">
+                                            <strong style="color:#0f172a; font-size:13px;">${st.name}</strong>
+                                            <div style="color:#64748b; font-size:11px; margin-top:2px;">💼 ${st.designation || 'Staff'}</div>
+                                            <div style="color:#94a3b8; font-size:10.5px; margin-top:3px;">Added: ${st.created_at ? formatDate(st.created_at) : 'N/A'}</div>
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                            <a href="tel:${st.mobile}" style="color:#2563eb; text-decoration:none; font-weight:600;">📱 ${st.mobile || '—'}</a>
+                                            ${st.email ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">✉️ ${st.email}</div>` : ''}
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                            ${st.plain_password ? `<span style="font-family:monospace; background:#e0e7ff; color:#3730a3; padding:3px 8px; border:1px solid #c7d2fe; border-radius:4px; font-weight:700; font-size:12px; letter-spacing:0.5px;">${st.plain_password}</span>` : '<span style="color:#94a3b8; font-size:12px;">••••••••</span>'}
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top;">
+                                            ${permBadges.length > 0 ? permBadges.join(' ') : '<span style="color:#94a3b8; font-size:11px;">Default</span>'}
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                            ${st.salary ? `<div><strong>₹${parseFloat(st.salary).toFixed(2)}</strong> <span style="font-size:10.5px; color:#64748b;">/${st.salary_type || 'mo'}</span></div>` : '<div style="color:#94a3b8;">No salary set</div>'}
+                                            ${st.joining_date ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">Joined: ${st.joining_date}</div>` : ''}
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;">
+                                            <button type="button" class="badge ${st.is_active ? 'badge-active' : 'badge-inactive'}" style="cursor:pointer; border:none; padding:3px 8px;" onclick="adminToggleStaffStatus(${s.id}, ${st.id})" title="Click to ${st.is_active ? 'Block Login' : 'Activate Login'}">
+                                                ${st.is_active ? '🟢 Active' : '🔴 Inactive'}
+                                            </button>
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap;">
+                                            <button type="button" class="btn-sm" style="padding:3px 8px; font-size:11px; margin-right:4px;" onclick='openAdminEditStaffModal(${s.id}, ${JSON.stringify(st).replace(/'/g, "&#39;")})' title="Edit Staff Details">
+                                                ✏️ Edit
+                                            </button>
+                                            <button type="button" class="btn-sm" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; padding:3px 8px; font-size:11px;" onclick="adminDeleteStaff(${s.id}, ${st.id}, '${st.name ? st.name.replace(/'/g, "\\'") : 'Staff'}')" title="Delete Staff Member">
+                                                🗑️
+                                            </button>
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                        ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                    </div>`;
+                return;
+            }
+
+            if (tab === 'technicians') {
+                if (rows.length === 0) {
+                    bodyEl.innerHTML = `
+                        <div style="text-align:center; padding:32px 16px; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px; background:#fafafa;">
+                            <div style="font-size:32px; margin-bottom:6px;">🧰</div>
+                            <div style="font-weight:600; color:#475569; font-size:14px;">No Technicians Added</div>
+                            <div style="font-size:12px; color:#94a3b8; margin-top:2px;">This shop owner has not added any technicians yet.</div>
+                        </div>`;
+                    return;
+                }
+                bodyEl.innerHTML = `
+                    <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+                            <thead>
+                                <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
+                                    <th style="padding:10px 12px; white-space:nowrap;">Technician Name</th>
+                                    <th style="padding:10px 12px; white-space:nowrap;">Contact Phone</th>
+                                    <th style="padding:10px 12px; white-space:nowrap;">Specialization</th>
+                                    <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Repairs Count</th>
+                                    <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total Earnings</th>
+                                    <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total Paid</th>
+                                    <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows.map((t) => `
+                                    <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                        <td style="padding:10px 12px; vertical-align:top;">
+                                            <strong style="color:#0f172a; font-size:13px;">${t.name}</strong>
+                                            <div style="color:#94a3b8; font-size:10.5px; margin-top:3px;">Added: ${t.created_at ? formatDate(t.created_at) : 'N/A'}</div>
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                            <a href="tel:${t.mobile}" style="color:#2563eb; text-decoration:none; font-weight:600;">📞 ${t.mobile || '—'}</a>
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                            <span class="badge badge-purple" style="font-size:11px; padding:3px 8px;">🔧 ${t.specialization || 'General Repair'}</span>
+                                        </td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap;"><strong>${t.repairs_count || 0} jobs</strong></td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; color:#059669; font-weight:700;">₹${parseFloat(t.total_earnings || 0).toFixed(2)}</td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; color:#2563eb; font-weight:600;">₹${parseFloat(t.total_paid || 0).toFixed(2)}</td>
+                                        <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;">
+                                            <span class="badge ${t.is_active ? 'badge-active' : 'badge-inactive'}">${t.is_active ? 'Active' : 'Inactive'}</span>
+                                        </td>
+                                    </tr>`).join('')}
+                            </tbody>
+                        </table>
+                        ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                    </div>`;
+                return;
+            }
+
+            if (tab === 'sales') {
+                bodyEl.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Sales Invoices</h4>
+                        <span style="font-size:12px; color:#64748b;">Total: ${pageData.total || 0}</span>
+                    </div>
+                    ${rows.length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No sales logged yet for this shop.</p>' : `
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px;">
+                                        <th style="padding:10px 12px; white-space:nowrap;">Invoice #</th>
+                                        <th style="padding:10px 12px; white-space:nowrap;">Customer</th>
+                                        <th style="padding:10px 12px; white-space:nowrap;">Date</th>
+                                        <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Total</th>
+                                        <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows.map(rs => {
+                                        const isPaid = (rs.payment_status || '').toLowerCase() === 'paid';
+                                        const isPartial = (rs.payment_status || '').toLowerCase() === 'partial';
+                                        const badgeCls = isPaid ? 'badge-active' : (isPartial ? 'badge-trial' : 'badge-inactive');
+                                        return `
+                                        <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                            <td style="padding:10px 12px; white-space:nowrap;"><strong style="font-family:monospace; color:#0f172a;">${rs.invoice_number || 'INV-' + rs.id}</strong></td>
+                                            <td style="padding:10px 12px; white-space:nowrap;">${rs.customer ? rs.customer.name : (rs.customer_name || 'Walk-in Customer')}</td>
+                                            <td style="padding:10px 12px; white-space:nowrap; color:#64748b;">${formatDate(rs.sale_date || rs.created_at)}</td>
+                                            <td style="padding:10px 12px; text-align:right; white-space:nowrap; font-weight:700; color:#0f172a;">₹${parseFloat(rs.grand_total || 0).toFixed(2)}</td>
+                                            <td style="padding:10px 12px; text-align:center; white-space:nowrap;"><span class="badge ${badgeCls}">${(rs.payment_status || '').toUpperCase()}</span></td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                            ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                        </div>
+                    `}`;
+                return;
+            }
+
+            if (tab === 'repairs') {
+                bodyEl.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Repair Jobs</h4>
+                        <span style="font-size:12px; color:#64748b;">Total: ${pageData.total || 0}</span>
+                    </div>
+                    ${rows.length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No repair jobs logged yet for this shop.</p>' : `
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px;">
+                                        <th style="padding:10px 12px; white-space:nowrap;">Job #</th>
+                                        <th style="padding:10px 12px; white-space:nowrap;">Customer & Contact</th>
+                                        <th style="padding:10px 12px; white-space:nowrap;">Device</th>
+                                        <th style="padding:10px 12px; min-width:180px;">Problem</th>
+                                        <th style="padding:10px 12px; text-align:right; white-space:nowrap;">Cost</th>
+                                        <th style="padding:10px 12px; text-align:center; white-space:nowrap;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows.map(rr => {
+                                        const rcName = rr.customer ? rr.customer.name : (rr.customer_name || 'Walk-in Customer');
+                                        const rcMobile = rr.customer ? (rr.customer.mobile || rr.customer.phone || '') : '';
+                                        const rdInfo = rr.device ? `${rr.device.brand || ''} ${rr.device.model || ''}`.trim() : 'N/A';
+                                        const costVal = parseFloat(rr.final_cost > 0 ? rr.final_cost : (rr.estimated_cost || 0)).toFixed(2);
+                                        const statusLower = (rr.repair_status || '').toLowerCase();
+                                        let badgeClass = 'badge-trial';
+                                        if (['delivered', 'completed'].includes(statusLower)) badgeClass = 'badge-active';
+                                        else if (['cancelled', 'unrepairable', 'cannot_repair'].includes(statusLower)) badgeClass = 'badge-inactive';
+                                        else if (['ready'].includes(statusLower)) badgeClass = 'badge-blue';
+                                        else if (['in_progress'].includes(statusLower)) badgeClass = 'badge-trial';
+
+                                        return `
+                                        <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                            <td style="padding:10px 12px; white-space:nowrap; vertical-align:top;"><strong style="color:#0f172a; font-family:monospace; font-size:12.5px;">${rr.job_number || 'JOB-' + rr.id}</strong></td>
+                                            <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+                                                <strong style="color:#0f172a;">${rcName}</strong>
+                                                ${rcMobile ? `<br><a href="tel:${rcMobile}" style="font-size:11px; color:#2563eb; text-decoration:none; display:inline-block; margin-top:2px;">📞 ${rcMobile}</a>` : ''}
+                                            </td>
+                                            <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;"><span style="color:#334155; font-weight:500;">📱 ${rdInfo}</span></td>
+                                            <td style="padding:10px 12px; vertical-align:top; color:#475569; line-height:1.4;">${rr.problem_description || '—'}</td>
+                                            <td style="padding:10px 12px; vertical-align:top; text-align:right; white-space:nowrap; font-weight:700; color:#0f172a;">₹${costVal}</td>
+                                            <td style="padding:10px 12px; vertical-align:top; text-align:center; white-space:nowrap;"><span class="badge ${badgeClass}">${(rr.repair_status || '').toUpperCase()}</span></td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                            ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                        </div>
+                    `}`;
+                return;
+            }
+
+            if (tab === 'customers') {
+                bodyEl.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Customers</h4>
+                        <span style="font-size:12px; color:#64748b;">Total: ${pageData.total || 0}</span>
+                    </div>
+                    ${rows.length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No customers registered for this shop.</p>' : `
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <ul style="list-style:none; padding:0; margin:0;">
+                                ${rows.map(rc => `
+                                    <li style="padding:10px 14px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">
+                                        <span><strong>${rc.name}</strong> <span style="color:#475569;">(${rc.mobile || rc.phone || '—'})</span></span>
+                                        <span style="color:#64748b; font-size:11.5px;">Added ${formatDate(rc.created_at)}</span>
+                                    </li>
+                                `).join('')}
+                            </ul>
+                            ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                        </div>
+                    `}`;
+                return;
+            }
+
+            if (tab === 'inventory') {
+                bodyEl.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Stock Items</h4>
+                        <span style="font-size:12px; color:#64748b;">Total: ${pageData.total || 0}</span>
+                    </div>
+                    ${rows.length === 0 ? '<p style="color:#94a3b8; padding:20px; text-align:center;">No inventory items for this shop.</p>' : `
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:11.5px; text-transform:uppercase;">
+                                        <th style="padding:10px 12px;">Item Name</th>
+                                        <th style="padding:10px 12px;">SKU</th>
+                                        <th style="padding:10px 12px; text-align:right;">Stock</th>
+                                        <th style="padding:10px 12px; text-align:right;">Price</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows.map(ri => `
+                                        <tr style="border-bottom:1px solid #f1f5f9;">
+                                            <td style="padding:10px 12px;"><strong>${ri.name}</strong></td>
+                                            <td style="padding:10px 12px; color:#64748b;">${ri.sku || '—'}</td>
+                                            <td style="padding:10px 12px; text-align:right;"><strong>${ri.current_stock ?? 0}</strong></td>
+                                            <td style="padding:10px 12px; text-align:right; font-weight:600;">₹${parseFloat(ri.selling_price || 0).toFixed(2)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                            ${renderPagination(pageData, 'loadShopTabPage', tab, shopId)}
+                        </div>
+                    `}`;
+            }
         }
 
         async function toggleShopStatus(id, newStatus) {

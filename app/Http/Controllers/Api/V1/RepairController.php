@@ -225,6 +225,7 @@ class RepairController extends Controller
                     'job_number' => $jobNumber,
                     'date_received' => $validated['date_received'] ?? now()->toDateString(),
                     'expected_delivery_date' => $validated['expected_delivery_date'] ?? null,
+                    'expected_delivery_time' => $validated['expected_delivery_time'] ?? null,
                     'problem_description' => $validated['problem_description'],
                     'device_condition' => $validated['device_condition'] ?? [],
                     'condition_notes' => $validated['condition_notes'] ?? null,

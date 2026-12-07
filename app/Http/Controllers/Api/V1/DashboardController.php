@@ -579,4 +579,85 @@ class DashboardController extends Controller
             ],
         ]);
     }
+
+    /**
+     * Operational summary for Staff dashboard (scoped strictly to granted permissions, no owner profit data).
+     */
+    public function staffDashboard(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $shopId = $user->shop_id ?? $user->shop?->id;
+
+        if (!$shopId) {
+            return response()->json(['message' => 'No active shop associated with user.'], 400);
+        }
+
+        $period = $request->input('period', 'today');
+        $now = Carbon::now();
+        if ($period === 'this_month') {
+            $startDate = $now->copy()->startOfMonth();
+            $endDate = $now->copy()->endOfMonth();
+        } else {
+            $startDate = $now->copy()->startOfDay();
+            $endDate = $now->copy()->endOfDay();
+        }
+
+        $data = [
+            'period' => $period,
+            'permissions' => $user->permissions ?? [],
+        ];
+
+        if ($user->role === 'owner' || $user->hasPermission('repairs')) {
+            $repairsBase = Repair::forShop($shopId)->whereBetween('created_at', [$startDate, $endDate]);
+            $data['repairs'] = [
+                'total' => (int) (clone $repairsBase)->count(),
+                'pending' => (int) Repair::forShop($shopId)->whereIn('repair_status', ['received', 'diagnosing', 'waiting_customer', 'waiting_parts', 'pending_approval'])->count(),
+                'in_progress' => (int) Repair::forShop($shopId)->whereIn('repair_status', ['repairing', 'in_progress'])->count(),
+                'ready' => (int) Repair::forShop($shopId)->where('repair_status', 'ready')->count(),
+                'delivered' => (int) (clone $repairsBase)->where('repair_status', 'delivered')->count(),
+            ];
+        }
+
+        if ($user->role === 'owner' || $user->hasPermission('sales')) {
+            $salesBase = Sale::forShop($shopId)->whereBetween('sale_date', [$startDate->toDateString(), $endDate->toDateString()]);
+            $data['sales'] = [
+                'count' => (int) (clone $salesBase)->count(),
+                'total_amount' => round((float) (clone $salesBase)->sum('grand_total'), 2),
+            ];
+        }
+
+        if ($user->role === 'owner' || $user->hasPermission('used_mobiles')) {
+            $data['used_mobiles'] = [
+                'in_stock_count' => (int) UsedMobile::forShop($shopId)->where('status', 'in_stock')->count(),
+                'sold_count' => (int) UsedMobile::forShop($shopId)->where('status', 'sold')->whereBetween('sale_date', [$startDate->toDateString(), $endDate->toDateString()])->count(),
+            ];
+        }
+
+        if ($user->role === 'owner' || $user->hasPermission('purchases')) {
+            $purchasesBase = Purchase::forShop($shopId)->whereBetween('purchase_date', [$startDate->toDateString(), $endDate->toDateString()]);
+            $data['purchases'] = [
+                'count' => (int) (clone $purchasesBase)->count(),
+                'total_amount' => round((float) (clone $purchasesBase)->sum('grand_total'), 2),
+            ];
+        }
+
+        if ($user->role === 'owner' || $user->hasPermission('expenses')) {
+            $expensesBase = Expense::forShop($shopId)->whereBetween('expense_date', [$startDate->toDateString(), $endDate->toDateString()]);
+            $data['expenses'] = [
+                'count' => (int) (clone $expensesBase)->count(),
+                'total_amount' => round((float) (clone $expensesBase)->sum('amount'), 2),
+            ];
+        }
+
+        if ($user->role === 'owner' || $user->hasPermission('customers')) {
+            $data['customers'] = [
+                'total' => (int) DB::table('customers')->where('shop_id', $shopId)->whereNull('deleted_at')->count(),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+        ]);
+    }
 }
