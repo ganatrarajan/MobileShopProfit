@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/config/env_config.dart';
 import 'core/routes/app_routes.dart';
+import 'core/services/install_referrer_service.dart';
 import 'core/services/profit_visibility_service.dart';
 import 'core/storage/preferences_storage.dart';
 import 'core/theme/app_theme.dart';
@@ -11,6 +12,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EnvConfig.init();
   await ProfitVisibilityService().init();
+  InstallReferrerService().captureReferralCodeIfNeeded();
   runApp(const MobileShopProfitApp());
 }
 

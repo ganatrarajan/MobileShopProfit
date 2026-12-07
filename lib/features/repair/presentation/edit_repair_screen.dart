@@ -58,6 +58,7 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
   late TextEditingController _internalNotesController;
 
   DateTime? _expectedDeliveryDate;
+  TimeOfDay? _expectedDeliveryTime;
   bool _obscurePin = true;
   bool _isPatternMode = false;
   List<int> _patternPoints = [];
@@ -144,6 +145,14 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
 
     if (r.expectedDeliveryDate != null) {
       _expectedDeliveryDate = DateTime.tryParse(r.expectedDeliveryDate!);
+    }
+    if (r.expectedDeliveryTime != null && r.expectedDeliveryTime!.contains(':')) {
+      final parts = r.expectedDeliveryTime!.split(':');
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null) {
+        _expectedDeliveryTime = TimeOfDay(hour: h, minute: m);
+      }
     }
 
     if (r.technicianId != null) {
@@ -552,6 +561,9 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
       final dateStr = _expectedDeliveryDate != null
           ? '${_expectedDeliveryDate!.year}-${_expectedDeliveryDate!.month.toString().padLeft(2, '0')}-${_expectedDeliveryDate!.day.toString().padLeft(2, '0')}'
           : null;
+      final timeStr = (_expectedDeliveryDate != null && _expectedDeliveryTime != null)
+          ? '${_expectedDeliveryTime!.hour.toString().padLeft(2, '0')}:${_expectedDeliveryTime!.minute.toString().padLeft(2, '0')}'
+          : '';
 
       String? frontPayload;
       if (_newFrontPhotoFile != null) {
@@ -597,6 +609,7 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
         devicePhotoBack: backPayload,
         customerPhoto: customerPayload,
         expectedDeliveryDate: dateStr,
+        expectedDeliveryTime: timeStr,
         estimatedCost: estimatedCost,
         finalCost: finalCost,
         labourCost: labourCost,
@@ -1309,7 +1322,60 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
                             ),
                             if (_expectedDeliveryDate != null)
                               InkWell(
-                                onTap: () => setState(() => _expectedDeliveryDate = null),
+                                onTap: () => setState(() {
+                                  _expectedDeliveryDate = null;
+                                  _expectedDeliveryTime = null;
+                                }),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4.0),
+                                  child: Icon(Icons.close_rounded, size: 16, color: AppColors.textMuted),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _expectedDeliveryTime ?? TimeOfDay.now(),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _expectedDeliveryDate ??= DateTime.now();
+                            _expectedDeliveryTime = picked;
+                          });
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.border),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.access_time_rounded, size: 18, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _expectedDeliveryTime != null
+                                    ? 'Delivery Time: ${_expectedDeliveryTime!.format(context)}'
+                                    : 'Delivery Time (Optional — Tap to select)',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: _expectedDeliveryTime != null ? AppColors.textPrimary : AppColors.textMuted,
+                                  fontWeight: _expectedDeliveryTime != null ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (_expectedDeliveryTime != null)
+                              InkWell(
+                                onTap: () => setState(() => _expectedDeliveryTime = null),
                                 child: const Padding(
                                   padding: EdgeInsets.all(4.0),
                                   child: Icon(Icons.close_rounded, size: 16, color: AppColors.textMuted),

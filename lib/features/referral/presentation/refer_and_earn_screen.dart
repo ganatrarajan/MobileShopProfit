@@ -783,11 +783,30 @@ class _ReferAndEarnScreenState extends State<ReferAndEarnScreen> with SingleTick
         final hasCity = city.isNotEmpty && city.toLowerCase() != 'not specified';
         final phone = (item['phone'] ?? '').toString();
         final planStatus = (item['plan_status'] ?? 'Active').toString();
+        final planState = (item['plan_state'] ?? '').toString();
+        final planEndDate = (item['plan_end_date'] ?? '').toString();
+        final lastAppOpenAt = (item['last_app_open_at'] ?? '').toString();
         final joinedAt = (item['joined_at'] ?? '').toString();
         final lastPayment = item['last_payment'] is Map ? Map<String, dynamic>.from(item['last_payment']) : null;
         final payments = item['payments'] is List ? (item['payments'] as List) : [];
 
-        final isPlanActive = planStatus.toLowerCase().contains('active');
+        final isPlanActive = planState == 'active_paid' || (planState.isEmpty && planStatus.toLowerCase().contains('active'));
+        final isFreeTrial = planState == 'free_trial' || planStatus.toLowerCase().contains('free') || planStatus.toLowerCase().contains('trial');
+        final isExpired = planState == 'expired' || planStatus.toLowerCase().contains('expired');
+
+        final Color badgeBg = isPlanActive
+            ? const Color(0xFFDCFCE7)
+            : (isFreeTrial ? const Color(0xFFDBEAFE) : (isExpired ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9)));
+        final Color badgeBorder = isPlanActive
+            ? const Color(0xFF86EFAC)
+            : (isFreeTrial ? const Color(0xFF93C5FD) : (isExpired ? const Color(0xFFFCA5A5) : const Color(0xFFCBD5E1)));
+        final Color badgeText = isPlanActive
+            ? const Color(0xFF166534)
+            : (isFreeTrial ? const Color(0xFF1E40AF) : (isExpired ? const Color(0xFFB91C1C) : const Color(0xFF475569)));
+        final Color badgeDot = isPlanActive
+            ? const Color(0xFF16A34A)
+            : (isFreeTrial ? const Color(0xFF2563EB) : (isExpired ? const Color(0xFFDC2626) : const Color(0xFF64748B)));
+
         final isSignupOnly = lastPayment != null && (lastPayment['type'] == 'signup_bonus' || _toDouble(lastPayment['amount']) == 0);
         final hasRecharge = lastPayment != null && !isSignupOnly && _toDouble(lastPayment['amount']) > 0;
 
@@ -837,57 +856,104 @@ class _ReferAndEarnScreenState extends State<ReferAndEarnScreen> with SingleTick
                           const SizedBox(height: 2),
                           Row(
                             children: [
-                              Text(
-                                'Owner: $ownerName',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-                              ),
-                              if (hasCity) ...[
-                                Text(' • ', style: TextStyle(color: Colors.grey.shade400)),
-                                Flexible(
-                                  child: Text(
-                                    city,
-                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                              Flexible(
+                                child: Text(
+                                  'Owner: $ownerName${hasCity ? ' • $city' : ''}',
+                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: isPlanActive ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isPlanActive ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A)),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 145),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: badgeBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: badgeDot,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                planStatus,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: badgeText,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Row(
+                    ),
+                  ],
+                ),
+
+                // Follow-up Info Strip: Last App Open + Plan End Date
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.access_time_rounded, size: 13, color: Colors.indigo.shade400),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            lastAppOpenAt.isNotEmpty ? 'Last Open: $lastAppOpenAt' : 'Last Open: Never',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: lastAppOpenAt.isNotEmpty ? Colors.grey.shade700 : Colors.grey.shade500,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (planEndDate.isNotEmpty)
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isPlanActive ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                            ),
+                          Icon(
+                            isExpired ? Icons.event_busy_rounded : Icons.event_available_rounded,
+                            size: 13,
+                            color: isExpired ? const Color(0xFFDC2626) : const Color(0xFF059669),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Text(
-                            planStatus,
+                            '${isExpired ? 'Ended' : 'Ends'}: $planEndDate',
                             style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: isPlanActive ? const Color(0xFF166534) : const Color(0xFFB45309),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isExpired ? const Color(0xFFB91C1C) : Colors.grey.shade800,
                             ),
                           ),
                         ],
                       ),
-                    ),
                   ],
                 ),
 
@@ -898,11 +964,14 @@ class _ReferAndEarnScreenState extends State<ReferAndEarnScreen> with SingleTick
                     children: [
                       Icon(Icons.phone_iphone_rounded, size: 14, color: Colors.grey.shade500),
                       const SizedBox(width: 4),
-                      Text(
-                        phone,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                      Expanded(
+                        child: Text(
+                          phone,
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 6),
                       // Call button
                       InkWell(
                         onTap: () => _callPhone(phone),

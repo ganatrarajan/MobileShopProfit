@@ -96,6 +96,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
 
   DateTime _dateReceived = DateTime.now();
   DateTime? _expectedDeliveryDate;
+  TimeOfDay? _expectedDeliveryTime;
   String _paymentMethod = 'cash';
   bool _obscurePin = true;
   bool _isPatternMode = false;
@@ -990,6 +991,10 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
       if (_expectedDeliveryDate != null) {
         dateStr = _expectedDeliveryDate!.toIso8601String().split('T')[0];
       }
+      String? timeStr;
+      if (_expectedDeliveryDate != null && _expectedDeliveryTime != null) {
+        timeStr = '${_expectedDeliveryTime!.hour.toString().padLeft(2, '0')}:${_expectedDeliveryTime!.minute.toString().padLeft(2, '0')}';
+      }
 
       String? frontPayload;
       if (_frontPhotoFile != null) {
@@ -1023,6 +1028,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
         customerPhoto: customerPayload,
         dateReceived: dateReceivedStr,
         expectedDeliveryDate: dateStr,
+        expectedDeliveryTime: timeStr,
         estimatedCost: estimatedCost,
         paymentAmount: advancePayment,
         paymentMethod: _paymentMethod,
@@ -1058,6 +1064,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
               jobNumber: createdRepair.jobNumber,
               dateReceived: createdRepair.dateReceived,
               expectedDeliveryDate: createdRepair.expectedDeliveryDate,
+              expectedDeliveryTime: createdRepair.expectedDeliveryTime,
               deliveredDate: createdRepair.deliveredDate,
               problemDescription: createdRepair.problemDescription,
               deviceCondition: createdRepair.deviceCondition,
@@ -1791,6 +1798,65 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _expectedDeliveryTime ?? TimeOfDay.now(),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _expectedDeliveryDate ??= DateTime.now();
+                            _expectedDeliveryTime = picked;
+                          });
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.access_time_rounded, color: AppColors.primary, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'Expected Delivery Time (Optional — for same-day delivery)',
+                                    style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                  ),
+                                  Text(
+                                    _expectedDeliveryTime != null
+                                        ? _expectedDeliveryTime!.format(context)
+                                        : 'Set Delivery Time (e.g. 5:30 PM)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: _expectedDeliveryTime != null ? AppColors.textPrimary : AppColors.textMuted,
+                                      fontWeight: _expectedDeliveryTime != null ? FontWeight.bold : FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_expectedDeliveryTime != null)
+                              InkWell(
+                                onTap: () => setState(() => _expectedDeliveryTime = null),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4.0),
+                                  child: Icon(Icons.close_rounded, size: 16, color: AppColors.textMuted),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),

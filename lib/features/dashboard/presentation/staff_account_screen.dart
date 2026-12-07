@@ -127,6 +127,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
     final hasPurchases = perms['purchases'] == true || perms['purchases'] == 1 || perms['purchases'].toString() == 'true';
     final hasUsed = perms['used_mobiles'] == true || perms['used_mobiles'] == 1 || perms['used_mobiles'].toString() == 'true';
     final hasCashRegister = AuthStorage.hasModulePermission(_user, 'cash_register');
+    final hasExpenses = AuthStorage.hasModulePermission(_user, 'expenses');
     final isTechnician = _user?['role']?.toString().toLowerCase() == 'technician';
 
     return Scaffold(
@@ -304,6 +305,57 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
               const SizedBox(height: 16),
             ],
 
+            // 2c. Daily Expenses Quick Access (when permitted)
+            if (hasExpenses) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.pushNamed(context, AppRoutes.expenses),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE11D48).withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE11D48).withOpacity(0.28)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE11D48).withOpacity(0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.money_off_csred_rounded, color: Color(0xFFE11D48), size: 22),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Daily Expenses',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Record shop expenses & view daily outflows',
+                              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFE11D48), size: 16),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // 3. Active Permissions Card
             const Text(
               'Your Assigned Permissions',
@@ -347,6 +399,13 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                     title: 'Cash & Money Register',
                     isActive: hasCashRegister,
                     activeColor: const Color(0xFF0D9488),
+                  ),
+                  const Divider(height: 16),
+                  _buildPermStatusRow(
+                    icon: Icons.money_off_csred_rounded,
+                    title: 'Daily Expenses',
+                    isActive: hasExpenses,
+                    activeColor: const Color(0xFFE11D48),
                   ),
                 ],
               ),

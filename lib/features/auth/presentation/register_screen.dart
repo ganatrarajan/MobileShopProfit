@@ -1,6 +1,7 @@
 import '../../../core/utils/app_feedback.dart';
 import 'package:flutter/material.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../core/services/install_referrer_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
@@ -31,6 +32,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool? _isReferralValid;
   String? _referralValidationMsg;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillReferralFromInstall();
+  }
+
+  Future<void> _prefillReferralFromInstall() async {
+    final code = await InstallReferrerService().getPendingReferralCode();
+    if (!mounted || code == null || code.isEmpty) return;
+    if (_referralCodeController.text.trim().isEmpty) {
+      setState(() {
+        _referralCodeController.text = code;
+      });
+      await _validateReferralCode();
+    }
+  }
 
     void _showErrorAndScrollToTop(String title, String errorMessage) {
     FocusManager.instance.primaryFocus?.unfocus();

@@ -582,7 +582,10 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Expected Cash in Drawer:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const Expanded(
+                            child: Text('Expected Cash in Drawer:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          ),
+                          const SizedBox(width: 8),
                           Text('₹${expected.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.blue.shade900)),
                         ],
                       ),
@@ -705,14 +708,23 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Cash & Money Register', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text(
+          'Cash & Money Register',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5),
+          overflow: TextOverflow.ellipsis,
+        ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: _pickDate,
-            icon: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 16),
+            icon: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 15),
             label: Text(DateHelper.formatDate(_selectedDate), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
           ),
           IconButton(
@@ -778,22 +790,37 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                StatusBadge(
-                  label: isClosed ? 'DAY CLOSED' : (s.isOpened ? 'REGISTER OPEN' : 'NOT OPENED'),
-                  backgroundColor: isClosed ? Colors.grey.shade200 : (s.isOpened ? Colors.green.shade100 : Colors.amber.shade100),
-                  textColor: isClosed ? Colors.grey.shade800 : (s.isOpened ? Colors.green.shade800 : Colors.amber.shade900),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Opening Cash: ₹${s.openingCash.toStringAsFixed(0)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StatusBadge(
+                      label: isClosed ? 'DAY CLOSED' : (s.isOpened ? 'REGISTER OPEN' : 'NOT OPENED'),
+                      backgroundColor: isClosed ? Colors.grey.shade200 : (s.isOpened ? Colors.green.shade100 : Colors.amber.shade100),
+                      textColor: isClosed ? Colors.grey.shade800 : (s.isOpened ? Colors.green.shade800 : Colors.amber.shade900),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Opening Cash: ₹${s.openingCash.toStringAsFixed(0)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
                 if (!isClosed)
                   TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     onPressed: _showOpenDaySheet,
                     child: Text(s.isOpened ? 'Edit Opening' : 'Open Day', style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
@@ -818,9 +845,13 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                     children: [
                       const Text('CASH IN DRAWER', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
                       const SizedBox(height: 4),
-                      Text(
-                        '₹${(isClosed ? (s.session?.actualClosingCash ?? s.expectedCash) : s.expectedCash).toStringAsFixed(0)}',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '₹${(isClosed ? (s.session?.actualClosingCash ?? s.expectedCash) : s.expectedCash).toStringAsFixed(0)}',
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary),
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text('+ In: ₹${s.cashIn.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11.5, color: AppColors.success, fontWeight: FontWeight.w600)),
@@ -843,9 +874,13 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                     children: [
                       const Text('ONLINE / BANK', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
                       const SizedBox(height: 4),
-                      Text(
-                        '₹${s.netOnline.toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.teal.shade700),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '₹${s.netOnline.toStringAsFixed(0)}',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.teal.shade700),
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text('+ In: ₹${s.onlineIn.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11.5, color: AppColors.success, fontWeight: FontWeight.w600)),
@@ -956,7 +991,13 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_modeFilter == 'all' ? 'All Modes' : _modeFilter.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        Expanded(
+                          child: Text(
+                            _modeFilter == 'all' ? 'All Modes' : _modeFilter.toUpperCase(),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         const Icon(Icons.arrow_drop_down_rounded, size: 18),
                       ],
                     ),
@@ -990,8 +1031,13 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_directionFilter == 'all' ? 'All In & Out' : (_directionFilter == 'in' ? 'Money In (+)' : 'Money Out (-)'),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        Expanded(
+                          child: Text(
+                            _directionFilter == 'all' ? 'All In & Out' : (_directionFilter == 'in' ? 'Money In (+)' : 'Money Out (-)'),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         const Icon(Icons.arrow_drop_down_rounded, size: 18),
                       ],
                     ),
@@ -1033,6 +1079,7 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
                       Expanded(
                         child: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5), overflow: TextOverflow.ellipsis),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${isIn ? '+' : '-'}₹${item.amount.toStringAsFixed(0)}',
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: color),
@@ -1131,7 +1178,14 @@ class _CashRegisterScreenState extends State<CashRegisterScreen>
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(DateHelper.formatDate(h.registerDate), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5)),
+                  Expanded(
+                    child: Text(
+                      DateHelper.formatDate(h.registerDate),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   StatusBadge(
                     label: isClosed ? 'CLOSED' : 'OPEN',
                     backgroundColor: isClosed ? Colors.grey.shade200 : Colors.green.shade100,

@@ -40,6 +40,9 @@ class ProfitVisibilityService {
     isOwnerNotifier.value = owner;
     if (!owner) {
       isHiddenNotifier.value = true;
+    } else {
+      final saved = await _prefs.isHideProfitEnabled();
+      isHiddenNotifier.value = saved;
     }
   }
 

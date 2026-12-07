@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/profit_visibility_service.dart';
 import '../../../core/storage/auth_storage.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../cash_register/presentation/cash_register_screen.dart';
 import '../../purchase/presentation/purchase_list_screen.dart';
 import '../../repair/presentation/repair_list_screen.dart';
 import '../../sales/presentation/sales_list_screen.dart';
 import '../../subscription/utils/subscription_guard.dart';
-import '../../technician/presentation/technician_my_work_screen.dart';
 import '../../used_mobile/presentation/used_mobile_list_screen.dart';
 import 'dashboard_screen.dart';
 import 'staff_account_screen.dart';
+import 'staff_dashboard_screen.dart';
 
 class _NavTabItem {
   final String id;
@@ -112,21 +112,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Future<void> _checkRoleAndConfigureTabs() async {
+    await ProfitVisibilityService().refreshRole();
     final user = await AuthStorage().getUser();
     final bool isOwner = AuthStorage.isOwnerUser(user);
 
     if (!isOwner) {
       _isStaff = true;
-      final permsRaw = user?['permissions'];
-      final perms = permsRaw is Map ? permsRaw : {};
+      final hasRepairs = AuthStorage.hasModulePermission(user, 'repairs');
+      final hasSales = AuthStorage.hasModulePermission(user, 'sales');
+      final hasPurchases = AuthStorage.hasModulePermission(user, 'purchases');
+      final hasUsed = AuthStorage.hasModulePermission(user, 'used_mobiles');
 
-      final hasRepairs = perms['repairs'] == true || perms['repairs'] == 1 || perms['repairs'].toString() == 'true';
-      final hasSales = perms['sales'] == true || perms['sales'] == 1 || perms['sales'].toString() == 'true';
-      final hasPurchases = perms['purchases'] == true || perms['purchases'] == 1 || perms['purchases'].toString() == 'true';
-      final hasUsed = perms['used_mobiles'] == true || perms['used_mobiles'] == 1 || perms['used_mobiles'].toString() == 'true';
-      final hasCashRegister = AuthStorage.hasModulePermission(user, 'cash_register');
-
-      final List<_NavTabItem> staffTabs = [];
+      final List<_NavTabItem> staffTabs = [
+        _NavTabItem(
+          id: 'dashboard',
+          label: 'Dashboard',
+          icon: const Icon(Icons.grid_view_rounded),
+          activeIcon: const Icon(Icons.grid_view_rounded),
+          page: StaffDashboardScreen(onTabSelected: _onTabTapped),
+        ),
+      ];
 
       if (hasRepairs) {
         staffTabs.add(_NavTabItem(
@@ -136,16 +141,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           activeIcon: const Icon(Icons.build_circle_rounded),
           page: RepairListScreen(key: _repairListKey),
         ));
-
-        if (user?['role'] == 'technician') {
-          staffTabs.add(_NavTabItem(
-            id: 'my_work',
-            label: 'My Profit',
-            icon: const Icon(Icons.monetization_on_outlined),
-            activeIcon: const Icon(Icons.monetization_on_rounded),
-            page: const TechnicianMyWorkScreen(),
-          ));
-        }
       }
 
       if (hasUsed) {
@@ -178,24 +173,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ));
       }
 
-      if (hasCashRegister) {
+      // BottomNavigationBar requires at least 2 items
+      if (staffTabs.length < 2) {
         staffTabs.add(_NavTabItem(
-          id: 'cash_register',
-          label: 'Cash',
-          icon: const Icon(Icons.point_of_sale_outlined),
-          activeIcon: const Icon(Icons.point_of_sale_rounded),
-          page: const CashRegisterScreen(),
+          id: 'staff_account',
+          label: 'My Account',
+          icon: const Icon(Icons.person_outline_rounded),
+          activeIcon: const Icon(Icons.person_rounded),
+          page: const StaffAccountScreen(),
         ));
       }
-
-      // Staff Account / Profile Tab
-      staffTabs.add(_NavTabItem(
-        id: 'staff_account',
-        label: 'My Account',
-        icon: const Icon(Icons.person_outline_rounded),
-        activeIcon: const Icon(Icons.person_rounded),
-        page: const StaffAccountScreen(),
-      ));
 
       if (mounted) {
         setState(() {

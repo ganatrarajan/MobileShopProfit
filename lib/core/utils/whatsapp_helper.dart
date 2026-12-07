@@ -722,8 +722,8 @@ class WhatsAppHelper {
         sb.writeln('🛠️ रिपेयर टिकट विवरण (REPAIR TICKET SUMMARY)');
         sb.writeln('* जॉब नंबर: #$jobNum');
         sb.writeln('* प्राप्ति दिनांक: $dateStr');
-        if (repair.expectedDeliveryDate != null && repair.expectedDeliveryDate!.isNotEmpty) {
-          sb.writeln('* संभावित डिलीवरी: ${DateHelper.formatDate(repair.expectedDeliveryDate!)}');
+        if (repair.formattedExpectedDelivery != null) {
+          sb.writeln('* संभावित डिलीवरी: ${repair.formattedExpectedDelivery}');
         }
         if (deviceStr.isNotEmpty) {
           sb.writeln('* डिवाइस: $deviceStr');
@@ -819,8 +819,8 @@ class WhatsAppHelper {
         sb.writeln('🛠️ રિપેરિંગ ટિકિટ વિગતો (REPAIR TICKET SUMMARY)');
         sb.writeln('* જોબ નંબર: #$jobNum');
         sb.writeln('* સ્વીકાર તારીખ: $dateStr');
-        if (repair.expectedDeliveryDate != null && repair.expectedDeliveryDate!.isNotEmpty) {
-          sb.writeln('* અપેક્ષિત ડિલિવરી: ${DateHelper.formatDate(repair.expectedDeliveryDate!)}');
+        if (repair.formattedExpectedDelivery != null) {
+          sb.writeln('* અપેક્ષિત ડિલિવરી: ${repair.formattedExpectedDelivery}');
         }
         if (deviceStr.isNotEmpty) {
           sb.writeln('* ડિવાઇસ: $deviceStr');
@@ -917,8 +917,8 @@ class WhatsAppHelper {
         sb.writeln('🛠️ REPAIR TICKET SUMMARY');
         sb.writeln('* Job No: #$jobNum');
         sb.writeln('* Date Received: $dateStr');
-        if (repair.expectedDeliveryDate != null && repair.expectedDeliveryDate!.isNotEmpty) {
-          sb.writeln('* Expected Delivery: ${DateHelper.formatDate(repair.expectedDeliveryDate!)}');
+        if (repair.formattedExpectedDelivery != null) {
+          sb.writeln('* Expected Delivery: ${repair.formattedExpectedDelivery}');
         }
         if (deviceStr.isNotEmpty) {
           sb.writeln('* Device: $deviceStr');

@@ -1,3 +1,4 @@
+import '../../../core/utils/date_helper.dart';
 import '../../warranty/models/warranty.dart';
 import '../../customer/models/customer.dart';
 import '../../device/models/device.dart';
@@ -154,6 +155,7 @@ class Repair {
   final String jobNumber;
   final String dateReceived;
   final String? expectedDeliveryDate;
+  final String? expectedDeliveryTime;
   final String? deliveredDate;
   final String problemDescription;
   final List<String> deviceCondition;
@@ -200,6 +202,7 @@ class Repair {
     required this.jobNumber,
     required this.dateReceived,
     this.expectedDeliveryDate,
+    this.expectedDeliveryTime,
     this.deliveredDate,
     required this.problemDescription,
     this.deviceCondition = const [],
@@ -305,6 +308,7 @@ class Repair {
       jobNumber: json['job_number']?.toString() ?? '',
       dateReceived: json['date_received']?.toString() ?? '',
       expectedDeliveryDate: json['expected_delivery_date']?.toString(),
+      expectedDeliveryTime: json['expected_delivery_time']?.toString(),
       deliveredDate: json['delivered_date']?.toString(),
       problemDescription: json['problem_description']?.toString() ?? '',
       deviceCondition: _parseListString(json['device_condition']),
@@ -359,6 +363,7 @@ class Repair {
       'job_number': jobNumber,
       'date_received': dateReceived,
       'expected_delivery_date': expectedDeliveryDate,
+      if (expectedDeliveryTime != null) 'expected_delivery_time': expectedDeliveryTime,
       'delivered_date': deliveredDate,
       'problem_description': problemDescription,
       'device_condition': deviceCondition,
@@ -405,6 +410,7 @@ class Repair {
     String? jobNumber,
     String? dateReceived,
     String? expectedDeliveryDate,
+    String? expectedDeliveryTime,
     String? deliveredDate,
     String? problemDescription,
     List<String>? deviceCondition,
@@ -451,6 +457,7 @@ class Repair {
       jobNumber: jobNumber ?? this.jobNumber,
       dateReceived: dateReceived ?? this.dateReceived,
       expectedDeliveryDate: expectedDeliveryDate ?? this.expectedDeliveryDate,
+      expectedDeliveryTime: expectedDeliveryTime ?? this.expectedDeliveryTime,
       deliveredDate: deliveredDate ?? this.deliveredDate,
       problemDescription: problemDescription ?? this.problemDescription,
       deviceCondition: deviceCondition ?? this.deviceCondition,
@@ -482,5 +489,26 @@ class Repair {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
+  }
+
+  String? get formattedExpectedTime {
+    final raw = expectedDeliveryTime?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    final parts = raw.split(':');
+    if (parts.length < 2) return raw;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return raw;
+    final period = h >= 12 ? 'PM' : 'AM';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12:${m.toString().padLeft(2, '0')} $period';
+  }
+
+  String? get formattedExpectedDelivery {
+    final date = expectedDeliveryDate?.trim();
+    if (date == null || date.isEmpty) return null;
+    final dateText = DateHelper.formatDate(date);
+    final timeText = formattedExpectedTime;
+    return timeText != null ? '$dateText, $timeText' : dateText;
   }
 }

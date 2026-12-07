@@ -120,6 +120,7 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
               jobNumber: fetchedRepair.jobNumber,
               dateReceived: fetchedRepair.dateReceived,
               expectedDeliveryDate: fetchedRepair.expectedDeliveryDate,
+              expectedDeliveryTime: fetchedRepair.expectedDeliveryTime,
               deliveredDate: fetchedRepair.deliveredDate,
               problemDescription: fetchedRepair.problemDescription,
               deviceCondition: fetchedRepair.deviceCondition,
@@ -1596,7 +1597,13 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                               children: [
                                 const Icon(Icons.event_available_rounded, size: 14, color: Colors.white70),
                                 const SizedBox(width: 6),
-                                Text('Expected: ${DateHelper.formatDate(_repair.expectedDeliveryDate)}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                                Expanded(
+                                  child: Text(
+                                    'Expected: ${_repair.formattedExpectedDelivery ?? DateHelper.formatDate(_repair.expectedDeliveryDate)}',
+                                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                           ],

@@ -850,6 +850,26 @@ class RepairListScreenState extends State<RepairListScreen> {
                                           ),
                                         ],
                                       ),
+                                      if (repair.formattedExpectedDelivery != null) ...[
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            Icon(Icons.schedule_rounded, size: 14, color: Colors.teal.shade700),
+                                            const SizedBox(width: 5),
+                                            Expanded(
+                                              child: Text(
+                                                'Delivery: ${repair.formattedExpectedDelivery}',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.teal.shade800,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                       if ((repair.device?.imei1 != null && repair.device!.imei1!.trim().isNotEmpty) ||
                                           (repair.device?.imei2 != null && repair.device!.imei2!.trim().isNotEmpty) ||
                                           (repair.device?.serialNumber != null && repair.device!.serialNumber!.trim().isNotEmpty)) ...[

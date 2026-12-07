@@ -1065,9 +1065,7 @@ class PdfInvoiceBuilder {
     final jobNum = repair.jobNumber.isNotEmpty ? repair.jobNumber : 'RH-REP-${repair.id}';
     final rawDate = repair.dateReceived.isNotEmpty ? repair.dateReceived : DateTime.now().toIso8601String();
     final dateStr = DateHelper.formatDate(rawDate);
-    final expectedDelivery = repair.expectedDeliveryDate != null && repair.expectedDeliveryDate!.isNotEmpty
-        ? DateHelper.formatDate(repair.expectedDeliveryDate!)
-        : 'N/A';
+    final expectedDelivery = repair.formattedExpectedDelivery ?? 'N/A';
 
     final contactParts = <String>[];
     if (shopPhone.isNotEmpty) contactParts.add('Phone: $shopPhone');
