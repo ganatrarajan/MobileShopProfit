@@ -32,7 +32,7 @@ class AdminShopController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Shop::with(['user', 'latestSubscription.plan', 'latestPaymentTransaction.plan'])
+        $query = Shop::with(['user', 'latestSubscription.plan', 'latestPaymentTransaction.plan', 'referrer:id,name,owner_name,referral_code'])
             ->withCount([
                 'technicians',
                 'users as staff_logins_count' => function ($q) {
@@ -89,6 +89,7 @@ class AdminShopController extends Controller
             'user',
             'latestSubscription.plan',
             'latestPaymentTransaction.plan',
+            'referrer:id,name,owner_name,referral_code',
         ])->find($id);
 
         if (! $shop) {

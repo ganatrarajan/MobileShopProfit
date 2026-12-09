@@ -41,6 +41,7 @@ class UsedMobile extends Model
         'purchase_date',
         'purchase_price',
         'payment_mode',
+        'purchase_payment_note',
         'purchase_notes',
         'repair_cost',
         'repair_details',

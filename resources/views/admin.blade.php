@@ -1632,6 +1632,7 @@
                                 <th>Owner Name</th>
                                 <th>Contact Number</th>
                                 <th>Registration Date</th>
+                                <th>Referred By</th>
                                 <th>📱 Last Mobile Login</th>
                                 <th>🌐 Last Web Login</th>
                                 <th>Subscription</th>
@@ -1645,7 +1646,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            ${shops.length === 0 ? `<tr><td colspan="14" style="text-align:center; padding:36px; color:#94a3b8; font-weight:500;">No shops found matching filter criteria.</td></tr>` : ''}
+                            ${shops.length === 0 ? `<tr><td colspan="15" style="text-align:center; padding:36px; color:#94a3b8; font-weight:500;">No shops found matching filter criteria.</td></tr>` : ''}
 
                             ${shops.map(s => {
                                 const mob = s.phone || s.mobile || (s.user ? (s.user.mobile || s.user.phone) : 'N/A');
@@ -1680,6 +1681,24 @@
                                     </td>
                                     <td>
                                         <div style="font-size:12.5px; color:#64748b;">${formatDate(s.created_at)}</div>
+                                    </td>
+                                    <td>
+                                        ${s.referrer ? `
+                                            <div style="display:flex; flex-direction:column; gap:2px; align-items:flex-start;">
+                                                <span class="badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-size:11px; padding:3px 7px; font-weight:700;">
+                                                    🎁 ${s.referrer.name}
+                                                </span>
+                                                <span style="font-size:10.5px; color:#64748b; font-family:monospace;">
+                                                    ID: #${s.referrer.id}${s.referrer.referral_code ? ' • ' + s.referrer.referral_code : ''}
+                                                </span>
+                                            </div>
+                                        ` : (s.referred_by_shop_id ? `
+                                            <span class="badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-size:11px; padding:3px 7px; font-weight:700;">
+                                                🎁 Shop #${s.referred_by_shop_id}
+                                            </span>
+                                        ` : `
+                                            <span class="badge" style="background:#f1f5f9; color:#64748b; font-size:11px; padding:3px 8px;">No</span>
+                                        `)}
                                     </td>
                                     <td>
                                         <div style="font-size:12px;">

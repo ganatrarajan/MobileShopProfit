@@ -293,6 +293,7 @@ Route::prefix('v1')->group(function () {
         // Sales & Invoicing Module
         Route::apiResource('sales', SaleController::class);
         Route::post('/sales/{sale}/payments', [SalePaymentController::class, 'store']);
+        Route::put('/sales/{sale}/payments/{payment}', [SalePaymentController::class, 'updateNote']);
 
         // Repairs Module
         Route::apiResource('repairs', RepairController::class);
@@ -302,6 +303,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/repairs/{repair}/parts/{part}', [RepairPartController::class, 'destroy']);
         Route::match(['post', 'delete'], '/repair-parts/{part}', [RepairPartController::class, 'destroy']);
         Route::post('/repairs/{repair}/payments', [RepairPaymentController::class, 'store']);
+        Route::put('/repairs/{repair}/payments/{payment}', [RepairPaymentController::class, 'updateNote']);
 
         // Warranties Module
         Route::apiResource('warranties', WarrantyController::class);
@@ -333,7 +335,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/used-mobiles/stats', [UsedMobileController::class, 'stats']);
         Route::post('/used-mobiles/{id}/repair-expense', [UsedMobileController::class, 'addRepairExpense']);
         Route::post('/used-mobiles/{id}/sell', [UsedMobileController::class, 'sell']);
+        Route::post('/used-mobiles/{id}/warranty', [UsedMobileController::class, 'addWarranty']);
         Route::post('/used-mobiles/{id}/payments', [UsedMobileController::class, 'addPayment']);
+        Route::put('/used-mobiles/{id}/payments/{paymentId}', [UsedMobileController::class, 'updatePaymentNote']);
         Route::apiResource('used-mobiles', UsedMobileController::class);
 
         // Expense Management
