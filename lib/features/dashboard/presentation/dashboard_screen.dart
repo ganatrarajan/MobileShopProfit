@@ -26,6 +26,7 @@ import '../../profit_intelligence/data/profit_intelligence_repository.dart';
 import '../../profit_intelligence/domain/profit_intelligence_models.dart';
 import '../data/dashboard_repository.dart';
 import '../models/dashboard_data.dart';
+import 'widgets/payment_reminders_banner.dart';
 import '../../subscription/utils/subscription_guard.dart';
 import '../../notifications/data/notification_repository.dart';
 import '../../notifications/presentation/notifications_screen.dart';
@@ -752,6 +753,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               expenses: dashData.expenses,
               usedMobiles: dashData.usedMobiles,
               attention: dashData.attention,
+              paymentReminders: dashData.paymentReminders,
               recentActivity: dashData.recentActivity,
               discountBanner: dashData.discountBanner,
             );
@@ -961,6 +963,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                         // Helpful Notice When Selected Period Has No Records Yet
                         if (!_hasPeriodRecords)
                           _buildNoPeriodRecordsBanner(),
+
+                        // Payment Due Reminders Alert (1 day prior, due today, overdue)
+                        PaymentRemindersBanner(
+                          reminders: _dashboardData!.paymentReminders,
+                          onUpdated: fetchDashboard,
+                        ),
 
                         // 0. Today's Cash & Money Register Quick Banner
                         if (_hasCashRegisterAccess) ...[

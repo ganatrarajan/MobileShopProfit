@@ -69,6 +69,7 @@ class SaleRepository {
     double? paymentAmount,
     String? paymentMethod,
     String? paymentNotes,
+    String? paymentDueDate,
   }) async {
     final body = {
       'sale_type': saleType,
@@ -90,6 +91,7 @@ class SaleRepository {
       if (paymentAmount != null) 'payment_amount': paymentAmount,
       if (paymentMethod != null) 'payment_method': paymentMethod,
       if (paymentNotes != null && paymentNotes.isNotEmpty) 'payment_notes': paymentNotes,
+      if (paymentDueDate != null && paymentDueDate.isNotEmpty) 'payment_due_date': paymentDueDate,
     };
 
     final response = await _apiClient.post(ApiEndpoints.sales, body: body);
@@ -123,6 +125,7 @@ class SaleRepository {
     String? notes,
     required List<SaleItem> items,
     double? paidAmount,
+    String? paymentDueDate,
   }) async {
     final body = {
       '_method': 'PUT',
@@ -138,6 +141,7 @@ class SaleRepository {
       'igst_amount': igstAmount,
       if (notes != null) 'notes': notes,
       if (paidAmount != null) 'paid_amount': paidAmount,
+      if (paymentDueDate != null) 'payment_due_date': paymentDueDate.isNotEmpty ? paymentDueDate : null,
       'items': items.map((i) => i.toJson()).toList(),
     };
 
@@ -178,12 +182,14 @@ class SaleRepository {
     required String paymentMethod,
     String? paymentDate,
     String? notes,
+    String? paymentDueDate,
   }) async {
     final body = {
       'amount': amount,
       'payment_method': paymentMethod,
       if (paymentDate != null) 'payment_date': paymentDate,
       if (notes != null && notes.isNotEmpty) 'notes': notes,
+      if (paymentDueDate != null) 'payment_due_date': paymentDueDate.isNotEmpty ? paymentDueDate : null,
     };
 
     final response = await _apiClient.post('${ApiEndpoints.sales}/$saleId/payments', body: body);
@@ -195,6 +201,29 @@ class SaleRepository {
           : Map<String, dynamic>.from(rawData);
       final sale = Sale.fromJson(saleMap);
       return ApiResponse<Sale>(success: true, message: response.message, data: sale);
+    }
+
+    return ApiResponse<Sale>(success: false, message: response.message);
+  }
+
+  /// Update or clear the remaining payment due date on a sale
+  Future<ApiResponse<Sale>> updatePaymentDueDate({
+    required int saleId,
+    String? paymentDueDate,
+  }) async {
+    final response = await _apiClient.put(
+      '${ApiEndpoints.sales}/$saleId/payment-due-date',
+      body: {
+        'payment_due_date': (paymentDueDate != null && paymentDueDate.isNotEmpty) ? paymentDueDate : null,
+      },
+    );
+
+    if (response.success && response.data != null) {
+      final dynamic rawData = response.data;
+      final Map<String, dynamic> saleMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+          ? Map<String, dynamic>.from(rawData['data'])
+          : Map<String, dynamic>.from(rawData);
+      return ApiResponse<Sale>(success: true, message: response.message, data: Sale.fromJson(saleMap));
     }
 
     return ApiResponse<Sale>(success: false, message: response.message);

@@ -72,6 +72,7 @@ class RepairRepository {
     double paymentAmount = 0.0,
     String paymentMethod = 'cash',
     String? paymentNotes,
+    String? paymentDueDate,
     String? customerNotes,
     String? internalNotes,
   }) async {
@@ -98,6 +99,7 @@ class RepairRepository {
       if (paymentAmount > 0) 'payment_amount': paymentAmount,
       'payment_method': paymentMethod,
       if (paymentNotes != null && paymentNotes.isNotEmpty) 'payment_notes': paymentNotes,
+      if (paymentDueDate != null && paymentDueDate.isNotEmpty) 'payment_due_date': paymentDueDate,
       if (customerNotes != null && customerNotes.isNotEmpty) 'customer_notes': customerNotes,
       if (internalNotes != null && internalNotes.isNotEmpty) 'internal_notes': internalNotes,
     };
@@ -153,6 +155,7 @@ class RepairRepository {
     double? labourCost,
     String? customerNotes,
     String? internalNotes,
+    String? paymentDueDate,
   }) async {
     final body = {
       if (technicianId != null) 'technician_id': technicianId,
@@ -173,6 +176,7 @@ class RepairRepository {
       if (labourCost != null) 'labour_cost': labourCost,
       if (customerNotes != null) 'customer_notes': customerNotes,
       if (internalNotes != null) 'internal_notes': internalNotes,
+      if (paymentDueDate != null) 'payment_due_date': paymentDueDate.isNotEmpty ? paymentDueDate : null,
     };
 
     final response = await _apiClient.put('${ApiEndpoints.repairs}/$id', body: body);
@@ -228,12 +232,14 @@ class RepairRepository {
     required String paymentMethod,
     String? paymentDate,
     String? notes,
+    String? paymentDueDate,
   }) async {
     final body = {
       'amount': amount,
       'payment_method': paymentMethod,
       if (paymentDate != null) 'payment_date': paymentDate,
       if (notes != null && notes.isNotEmpty) 'notes': notes,
+      if (paymentDueDate != null) 'payment_due_date': paymentDueDate.isNotEmpty ? paymentDueDate : null,
     };
 
     final response = await _apiClient.post('${ApiEndpoints.repairs}/$repairId/payments', body: body);
@@ -245,6 +251,29 @@ class RepairRepository {
           : Map<String, dynamic>.from(rawData);
       final repair = Repair.fromJson(repairMap);
       return ApiResponse<Repair>(success: true, message: response.message, data: repair);
+    }
+
+    return ApiResponse<Repair>(success: false, message: response.message);
+  }
+
+  /// Update or clear the remaining payment due date on a repair
+  Future<ApiResponse<Repair>> updatePaymentDueDate({
+    required int repairId,
+    String? paymentDueDate,
+  }) async {
+    final response = await _apiClient.put(
+      '${ApiEndpoints.repairs}/$repairId/payment-due-date',
+      body: {
+        'payment_due_date': (paymentDueDate != null && paymentDueDate.isNotEmpty) ? paymentDueDate : null,
+      },
+    );
+
+    if (response.success && response.data != null) {
+      final dynamic rawData = response.data;
+      final Map<String, dynamic> repairMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+          ? Map<String, dynamic>.from(rawData['data'])
+          : Map<String, dynamic>.from(rawData);
+      return ApiResponse<Repair>(success: true, message: response.message, data: Repair.fromJson(repairMap));
     }
 
     return ApiResponse<Repair>(success: false, message: response.message);

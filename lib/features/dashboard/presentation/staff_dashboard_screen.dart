@@ -6,6 +6,8 @@ import '../../../core/storage/auth_storage.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cash_register/data/cash_register_repository.dart';
 import '../../cash_register/models/cash_register_models.dart';
+import '../models/dashboard_data.dart';
+import 'widgets/payment_reminders_banner.dart';
 import '../../technician/presentation/technician_my_work_screen.dart';
 import 'staff_account_screen.dart';
 
@@ -234,6 +236,15 @@ class StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 12),
+
+              // Payment Due Reminders Alert (1 day prior, due today, overdue)
+              if (_stats['payment_reminders'] is List && (_stats['payment_reminders'] as List).isNotEmpty)
+                PaymentRemindersBanner(
+                  reminders: (_stats['payment_reminders'] as List)
+                      .map((e) => PaymentReminderItem.fromJson(Map<String, dynamic>.from(e)))
+                      .toList(),
+                  onUpdated: _loadAll,
+                ),
 
               // Cash & Money Register Top Card (only if cash_register permission)
               if (_hasPerm('cash_register')) ...[

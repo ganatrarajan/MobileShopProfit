@@ -13,6 +13,7 @@ import '../../../core/widgets/app_searchable_bottom_sheet.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../../customer/data/customer_repository.dart';
 import '../../customer/models/customer.dart';
@@ -98,6 +99,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
   DateTime _dateReceived = DateTime.now();
   DateTime? _expectedDeliveryDate;
   TimeOfDay? _expectedDeliveryTime;
+  String? _paymentDueDate;
   String _paymentMethod = 'cash';
   bool _obscurePin = true;
   bool _isPatternMode = false;
@@ -1035,6 +1037,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
         paymentAmount: advancePayment,
         paymentMethod: _paymentMethod,
         paymentNotes: _paymentNotesController.text.trim(),
+        paymentDueDate: (estimatedCost - advancePayment) > 0.01 ? _paymentDueDate : null,
         customerNotes: _customerNotesController.text.trim(),
         internalNotes: _internalNotesController.text.trim(),
       );
@@ -2027,6 +2030,14 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
                       controller: _paymentNotesController,
                       prefixIcon: Icons.note_alt_outlined,
                     ),
+                    if ((double.tryParse(_estimatedCostController.text.trim()) ?? 0.0) >
+                        (double.tryParse(_advancePaymentController.text.trim()) ?? 0.0)) ...[
+                      const SizedBox(height: 12),
+                      PaymentDueDatePickerField(
+                        selectedDate: _paymentDueDate,
+                        onChanged: (val) => setState(() => _paymentDueDate = val),
+                      ),
+                    ],
                   ],
                 ),
               ),

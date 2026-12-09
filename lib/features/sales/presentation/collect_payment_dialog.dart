@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_searchable_bottom_sheet.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../data/sale_repository.dart';
 import '../models/sale.dart';
 
@@ -35,6 +36,7 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
   final _saleRepository = SaleRepository();
 
   String _paymentMethod = 'cash';
+  String? _paymentDueDate;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -42,6 +44,7 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
   void initState() {
     super.initState();
     _amountController.text = widget.sale.amountDue.toStringAsFixed(2);
+    _paymentDueDate = widget.sale.paymentDueDate;
   }
 
   @override
@@ -71,11 +74,14 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
     });
 
     try {
+      final enteredAmount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+      final hasRemainingAfter = (widget.sale.amountDue - enteredAmount) > 0.01;
       final response = await _saleRepository.collectPayment(
         saleId: widget.sale.id,
         amount: amount,
         paymentMethod: _paymentMethod,
         notes: _notesController.text.trim(),
+        paymentDueDate: hasRemainingAfter ? _paymentDueDate : null,
       );
 
       if (mounted) {
@@ -195,6 +201,7 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
               controller: _amountController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               prefixIcon: Icons.currency_rupee_rounded,
+              onChanged: (_) => setState(() {}),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Enter amount';
                 final num = double.tryParse(val);
@@ -259,6 +266,14 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
               controller: _notesController,
               maxLines: 2,
             ),
+            if (((double.tryParse(_amountController.text.trim()) ?? 0.0) < widget.sale.amountDue - 0.01)) ...[
+              const SizedBox(height: 12),
+              PaymentDueDatePickerField(
+                selectedDate: _paymentDueDate,
+                onChanged: (val) => setState(() => _paymentDueDate = val),
+                label: 'Next Due Date for Remaining Balance (Optional)',
+              ),
+            ],
             const SizedBox(height: 18),
             CustomButton(
               text: 'Record Payment Now',

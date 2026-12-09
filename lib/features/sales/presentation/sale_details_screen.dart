@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/profit_visibility_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_card.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../warranty/presentation/warranty_details_screen.dart';
 import '../../warranty/presentation/widgets/quick_add_warranty_modal.dart';
@@ -114,6 +115,31 @@ class _SaleDetailsScreenState extends State<SaleDetailsScreen> {
     if (result != null && result is Sale) {
       setState(() => _sale = result);
       _refreshDetails();
+    }
+  }
+
+  Future<void> _reschedulePaymentDueDate() async {
+    final picked = await PaymentDueDatePickerField.showRescheduleBottomSheet(
+      context,
+      initialDate: _sale.paymentDueDate,
+      title: 'Payment Taking Date',
+      subtitle: 'Invoice #${_sale.invoiceNumber} • Due ₹${_sale.amountDue.toStringAsFixed(2)}',
+    );
+    if (picked == null || !mounted) return;
+    final res = await _saleRepository.updatePaymentDueDate(
+      saleId: _sale.id,
+      paymentDueDate: picked.isEmpty ? null : picked,
+    );
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() => _sale = res.data!);
+      AppFeedback.showSuccess(
+        context,
+        title: 'Updated',
+        message: picked.isEmpty ? 'Payment due date cleared.' : 'Payment due date updated.',
+      );
+    } else {
+      AppFeedback.showError(context, error: res.message);
     }
   }
 
@@ -932,8 +958,45 @@ class _SaleDetailsScreenState extends State<SaleDetailsScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Collect Payment Action Button
+                  // Payment Due Date & Collect Payment Action Button
                   if (_sale.amountDue > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.event_available_rounded, size: 18, color: Colors.amber.shade900),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Payment Taking Date',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.amber.shade900),
+                                ),
+                                Text(
+                                  _sale.paymentDueDate != null && _sale.paymentDueDate!.isNotEmpty
+                                      ? DateHelper.formatDate(_sale.paymentDueDate!)
+                                      : 'Not set',
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _reschedulePaymentDueDate,
+                            icon: const Icon(Icons.edit_calendar_rounded, size: 16),
+                            label: Text(_sale.paymentDueDate != null && _sale.paymentDueDate!.isNotEmpty ? 'Change' : 'Set Date'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(

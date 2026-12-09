@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_searchable_bottom_sheet.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../data/repair_repository.dart';
 import '../models/repair.dart';
 
@@ -32,6 +33,7 @@ class _CollectRepairPaymentDialogState extends State<CollectRepairPaymentDialog>
   late TextEditingController _amountController;
   final _notesController = TextEditingController();
   String _paymentMethod = 'cash';
+  String? _paymentDueDate;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -39,6 +41,10 @@ class _CollectRepairPaymentDialogState extends State<CollectRepairPaymentDialog>
   void initState() {
     super.initState();
     _amountController = TextEditingController(text: widget.repair.amountDue.toStringAsFixed(2));
+    _paymentDueDate = widget.repair.paymentDueDate;
+    _amountController.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -61,11 +67,13 @@ class _CollectRepairPaymentDialogState extends State<CollectRepairPaymentDialog>
     });
 
     try {
+      final hasRemainingAfter = (widget.repair.amountDue - amount) > 0.01;
       final res = await _repairRepository.collectPayment(
         repairId: widget.repair.id,
         amount: amount,
         paymentMethod: _paymentMethod,
         notes: _notesController.text.trim(),
+        paymentDueDate: hasRemainingAfter ? _paymentDueDate : null,
       );
 
       if (mounted) {
@@ -230,6 +238,14 @@ class _CollectRepairPaymentDialogState extends State<CollectRepairPaymentDialog>
             hint: 'Payment note or transaction ID',
             controller: _notesController,
           ),
+          if (((double.tryParse(_amountController.text.trim()) ?? 0.0) < widget.repair.amountDue - 0.01)) ...[
+            const SizedBox(height: 12),
+            PaymentDueDatePickerField(
+              selectedDate: _paymentDueDate,
+              onChanged: (val) => setState(() => _paymentDueDate = val),
+              label: 'Next Due Date for Remaining Balance (Optional)',
+            ),
+          ],
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,

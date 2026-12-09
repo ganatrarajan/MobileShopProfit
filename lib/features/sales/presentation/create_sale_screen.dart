@@ -7,6 +7,7 @@ import '../../../core/widgets/app_searchable_bottom_sheet.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../../customer/data/customer_repository.dart';
 import '../../customer/models/customer.dart';
 import '../../customer/presentation/widgets/quick_add_customer_modal.dart';
@@ -70,6 +71,7 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
   final _paymentNotesController = TextEditingController();
   String _paymentMethod = 'cash';
   String _paymentStatusMode = 'paid'; // 'paid', 'partial', 'due'
+  String? _paymentDueDate;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -2041,6 +2043,7 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
         paymentAmount: initialPayment,
         paymentMethod: _paymentMethod,
         paymentNotes: _paymentNotesController.text.trim(),
+        paymentDueDate: _amountDue > 0 ? _paymentDueDate : null,
       );
 
       if (mounted) {
@@ -2811,6 +2814,13 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
                       controller: _paymentNotesController,
                       prefixIcon: Icons.note_alt_outlined,
                     ),
+                    if (_paymentStatusMode == 'partial' || _paymentStatusMode == 'due' || _amountDue > 0) ...[
+                      const SizedBox(height: 12),
+                      PaymentDueDatePickerField(
+                        selectedDate: _paymentDueDate,
+                        onChanged: (val) => setState(() => _paymentDueDate = val),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Builder(
                       builder: (context) {

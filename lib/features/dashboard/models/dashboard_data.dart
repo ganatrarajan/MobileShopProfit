@@ -298,6 +298,53 @@ class AttentionItem {
   }
 }
 
+class PaymentReminderItem {
+  final String type; // 'sale' or 'repair'
+  final int id;
+  final String referenceNumber;
+  final String customerName;
+  final String? customerPhone;
+  final String? deviceName;
+  final double totalAmount;
+  final double amountPaid;
+  final double amountDue;
+  final String paymentDueDate;
+  final String urgency; // 'overdue', 'today', 'tomorrow'
+  final int daysDiff;
+
+  PaymentReminderItem({
+    required this.type,
+    required this.id,
+    required this.referenceNumber,
+    required this.customerName,
+    this.customerPhone,
+    this.deviceName,
+    required this.totalAmount,
+    required this.amountPaid,
+    required this.amountDue,
+    required this.paymentDueDate,
+    required this.urgency,
+    required this.daysDiff,
+  });
+
+  factory PaymentReminderItem.fromJson(Map<String, dynamic> json) {
+    return PaymentReminderItem(
+      type: json['type']?.toString() ?? 'sale',
+      id: _parseInt(json['id']),
+      referenceNumber: json['reference_number']?.toString() ?? '',
+      customerName: json['customer_name']?.toString() ?? 'Customer',
+      customerPhone: json['customer_phone']?.toString(),
+      deviceName: json['device_name']?.toString(),
+      totalAmount: _parseDouble(json['total_amount']),
+      amountPaid: _parseDouble(json['amount_paid']),
+      amountDue: _parseDouble(json['amount_due']),
+      paymentDueDate: json['payment_due_date']?.toString() ?? '',
+      urgency: json['urgency']?.toString() ?? 'today',
+      daysDiff: _parseInt(json['days_diff']),
+    );
+  }
+}
+
 class RecentActivityItem {
   final String type; // sale, purchase, repair, expense, stock
   final String title;
@@ -342,6 +389,7 @@ class DashboardData {
   final ExpenseSummary expenses;
   final UsedMobileSummary usedMobiles;
   final List<AttentionItem> attention;
+  final List<PaymentReminderItem> paymentReminders;
   final List<RecentActivityItem> recentActivity;
   final Map<String, dynamic>? discountBanner;
 
@@ -363,6 +411,7 @@ class DashboardData {
     required this.expenses,
     required this.usedMobiles,
     required this.attention,
+    this.paymentReminders = const [],
     required this.recentActivity,
     this.discountBanner,
   });
@@ -375,6 +424,7 @@ class DashboardData {
     final dateRange = json['date_range'] is Map ? json['date_range'] : {};
 
     List attList = dataMap['attention'] is List ? dataMap['attention'] : [];
+    List remList = dataMap['payment_reminders'] is List ? dataMap['payment_reminders'] : [];
     List actList = dataMap['recent_activity'] is List ? dataMap['recent_activity'] : [];
 
     final String sName = (json['shop_name'] ??
@@ -491,6 +541,7 @@ class DashboardData {
       expenses: expensesObj,
       usedMobiles: usedMobilesObj,
       attention: attList.map((a) => AttentionItem.fromJson(Map<String, dynamic>.from(a))).toList(),
+      paymentReminders: remList.map((r) => PaymentReminderItem.fromJson(Map<String, dynamic>.from(r))).toList(),
       recentActivity: actList.map((a) => RecentActivityItem.fromJson(Map<String, dynamic>.from(a))).toList(),
       discountBanner: dBanner,
     );

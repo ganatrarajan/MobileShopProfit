@@ -17,6 +17,7 @@ import '../../../core/utils/whatsapp_helper.dart';
 import '../../../core/storage/preferences_storage.dart';
 import '../../../core/services/profit_visibility_service.dart';
 import '../../../core/widgets/custom_card.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../../warranty/presentation/warranty_details_screen.dart';
 import '../../warranty/presentation/widgets/quick_add_warranty_modal.dart';
@@ -136,6 +137,7 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
               labourCost: fetchedRepair.labourCost,
               amountPaid: fetchedRepair.amountPaid,
               amountDue: fetchedRepair.amountDue,
+              paymentDueDate: fetchedRepair.paymentDueDate,
               repairStatus: fetchedRepair.repairStatus,
               customerNotes: fetchedRepair.customerNotes,
               internalNotes: fetchedRepair.internalNotes,
@@ -698,6 +700,31 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
         );
       }
       _refreshDetails();
+    }
+  }
+
+  Future<void> _reschedulePaymentDueDate() async {
+    final picked = await PaymentDueDatePickerField.showRescheduleBottomSheet(
+      context,
+      initialDate: _repair.paymentDueDate,
+      title: 'Payment Taking Date',
+      subtitle: 'Job #${_repair.jobNumber} • Due ₹${_repair.amountDue.toStringAsFixed(2)}',
+    );
+    if (picked == null || !mounted) return;
+    final res = await _repairRepository.updatePaymentDueDate(
+      repairId: _repair.id,
+      paymentDueDate: picked.isEmpty ? null : picked,
+    );
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() => _repair = res.data!);
+      AppFeedback.showSuccess(
+        context,
+        title: 'Updated',
+        message: picked.isEmpty ? 'Payment due date cleared.' : 'Payment due date updated.',
+      );
+    } else {
+      AppFeedback.showError(context, error: res.message);
     }
   }
 
@@ -2591,6 +2618,46 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
+
+                    if (_repair.amountDue > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade50,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.amber.shade300),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.event_available_rounded, size: 18, color: Colors.amber.shade900),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Remaining Payment Taking Date',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.amber.shade900),
+                                  ),
+                                  Text(
+                                    _repair.paymentDueDate != null && _repair.paymentDueDate!.isNotEmpty
+                                        ? DateHelper.formatDate(_repair.paymentDueDate!)
+                                        : 'Not set',
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: _reschedulePaymentDueDate,
+                              icon: const Icon(Icons.edit_calendar_rounded, size: 16),
+                              label: Text(_repair.paymentDueDate != null && _repair.paymentDueDate!.isNotEmpty ? 'Change' : 'Set Date'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // 7. Payment History Card
                     if (_repair.payments.isNotEmpty) ...[

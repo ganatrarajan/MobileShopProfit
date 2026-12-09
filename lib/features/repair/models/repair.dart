@@ -171,6 +171,7 @@ class Repair {
   final double labourCost;
   final double amountPaid;
   final double amountDue;
+  final String? paymentDueDate;
   final String repairStatus; // received, diagnosing, waiting_customer, waiting_parts, repairing, ready, delivered, cancelled
   final String? customerNotes;
   final String? internalNotes;
@@ -218,6 +219,7 @@ class Repair {
     this.labourCost = 0.0,
     this.amountPaid = 0.0,
     required this.amountDue,
+    this.paymentDueDate,
     this.repairStatus = 'received',
     this.customerNotes,
     this.internalNotes,
@@ -324,6 +326,7 @@ class Repair {
       labourCost: _parseDouble(json['labour_cost']),
       amountPaid: _parseDouble(json['amount_paid']),
       amountDue: _parseDouble(json['amount_due']),
+      paymentDueDate: json['payment_due_date']?.toString(),
       repairStatus: json['repair_status']?.toString() ?? 'received',
       customerNotes: json['customer_notes']?.toString(),
       internalNotes: json['internal_notes']?.toString(),
@@ -379,6 +382,7 @@ class Repair {
       'labour_cost': labourCost,
       'amount_paid': amountPaid,
       'amount_due': amountDue,
+      'payment_due_date': paymentDueDate,
       'repair_status': repairStatus,
       'customer_notes': customerNotes,
       'internal_notes': internalNotes,
@@ -426,6 +430,7 @@ class Repair {
     double? labourCost,
     double? amountPaid,
     double? amountDue,
+    String? paymentDueDate,
     String? repairStatus,
     String? customerNotes,
     String? internalNotes,
@@ -473,6 +478,7 @@ class Repair {
       labourCost: labourCost ?? this.labourCost,
       amountPaid: amountPaid ?? this.amountPaid,
       amountDue: amountDue ?? this.amountDue,
+      paymentDueDate: paymentDueDate ?? this.paymentDueDate,
       repairStatus: repairStatus ?? this.repairStatus,
       customerNotes: customerNotes ?? this.customerNotes,
       internalNotes: internalNotes ?? this.internalNotes,

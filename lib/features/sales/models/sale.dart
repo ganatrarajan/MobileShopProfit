@@ -252,6 +252,7 @@ class Sale {
   final double amountPaid;
   final double amountDue;
   final String paymentStatus; // paid, partially_paid, due
+  final String? paymentDueDate;
   final String? notes;
   final int? createdBy;
   final String? creatorName;
@@ -331,6 +332,7 @@ class Sale {
     this.amountPaid = 0.0,
     required this.amountDue,
     required this.paymentStatus,
+    this.paymentDueDate,
     this.notes,
     this.createdBy,
     this.creatorName,
@@ -370,6 +372,7 @@ class Sale {
     double? amountPaid,
     double? amountDue,
     String? paymentStatus,
+    String? paymentDueDate,
     String? notes,
     int? createdBy,
     String? creatorName,
@@ -408,6 +411,7 @@ class Sale {
       amountPaid: amountPaid ?? this.amountPaid,
       amountDue: amountDue ?? this.amountDue,
       paymentStatus: paymentStatus ?? this.paymentStatus,
+      paymentDueDate: paymentDueDate ?? this.paymentDueDate,
       notes: notes ?? this.notes,
       createdBy: createdBy ?? this.createdBy,
       creatorName: creatorName ?? this.creatorName,
@@ -449,6 +453,7 @@ class Sale {
       amountPaid: _parseDouble(json['amount_paid']),
       amountDue: _parseDouble(json['amount_due']),
       paymentStatus: json['payment_status']?.toString() ?? 'due',
+      paymentDueDate: json['payment_due_date']?.toString(),
       notes: json['notes']?.toString(),
       createdBy: _parseNullableInt(json['created_by']),
       creatorName: json['creator_name']?.toString(),
@@ -497,6 +502,7 @@ class Sale {
       'amount_paid': amountPaid,
       'amount_due': amountDue,
       'payment_status': paymentStatus,
+      'payment_due_date': paymentDueDate,
       'notes': notes,
       'created_by': createdBy,
       'creator_name': creatorName,
