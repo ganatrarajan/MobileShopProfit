@@ -73,7 +73,7 @@ class PdfTextHelper {
     ];
   }
 
-  /// Build a clean, styled Terms & Conditions widget for PDF documents
+  /// Build a clean, styled full-width Terms & Conditions box for PDF documents
   static pw.Widget buildTermsWidget({
     required List<String> terms,
     String title = 'Terms & Conditions:',
@@ -81,36 +81,45 @@ class PdfTextHelper {
     PdfColor? textColor,
     double titleSize = 8.5,
     double textSize = 7.5,
-    double itemSpacing = 1.5,
+    double itemSpacing = 2.0,
   }) {
     if (terms.isEmpty) return pw.SizedBox.shrink();
 
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          title,
-          style: pw.TextStyle(
-            fontSize: titleSize,
-            fontWeight: pw.FontWeight.bold,
-            color: titleColor ?? PdfColors.blueGrey900,
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: pw.BoxDecoration(
+        color: PdfColor.fromHex('#F8FAFC'),
+        border: pw.Border.all(color: PdfColor.fromHex('#E2E8F0'), width: 0.7),
+        borderRadius: pw.BorderRadius.circular(5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            title,
+            style: pw.TextStyle(
+              fontSize: titleSize,
+              fontWeight: pw.FontWeight.bold,
+              color: titleColor ?? PdfColors.blueGrey900,
+            ),
           ),
-        ),
-        pw.SizedBox(height: 2),
-        ...terms.map(
-          (term) => pw.Padding(
-            padding: pw.EdgeInsets.only(bottom: itemSpacing),
-            child: pw.Text(
-              sanitize(term),
-              style: pw.TextStyle(
-                fontSize: textSize,
-                color: textColor ?? PdfColors.blueGrey700,
-                height: 1.25,
+          pw.SizedBox(height: 3),
+          ...terms.map(
+            (term) => pw.Padding(
+              padding: pw.EdgeInsets.only(bottom: itemSpacing),
+              child: pw.Text(
+                sanitize(term),
+                style: pw.TextStyle(
+                  fontSize: textSize,
+                  color: textColor ?? PdfColors.blueGrey700,
+                  height: 1.3,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

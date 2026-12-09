@@ -67,6 +67,7 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
   bool _isLoadingDevices = false;
 
   final List<SaleItem> _items = [];
+  final _paymentNotesController = TextEditingController();
   String _paymentMethod = 'cash';
   String _paymentStatusMode = 'paid'; // 'paid', 'partial', 'due'
   bool _isSubmitting = false;
@@ -96,6 +97,7 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
     _taxController.dispose();
     _paymentAmountController.dispose();
     _notesController.dispose();
+    _paymentNotesController.dispose();
     _warrantyTermsController.dispose();
     super.dispose();
   }
@@ -2038,6 +2040,7 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
         items: _items,
         paymentAmount: initialPayment,
         paymentMethod: _paymentMethod,
+        paymentNotes: _paymentNotesController.text.trim(),
       );
 
       if (mounted) {
@@ -2800,6 +2803,13 @@ class _CreateSaleScreenState extends State<CreateSaleScreen> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      label: 'Payment Note (Optional)',
+                      hint: 'e.g., UPI ref, GPay/PhonePe note, bank details',
+                      controller: _paymentNotesController,
+                      prefixIcon: Icons.note_alt_outlined,
                     ),
                     const SizedBox(height: 12),
                     Builder(

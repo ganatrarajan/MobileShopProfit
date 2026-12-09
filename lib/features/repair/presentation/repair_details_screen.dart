@@ -2611,19 +2611,28 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
                                 return Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '\u20B9 ${p.amount.toStringAsFixed(2)} (${p.paymentMethod.toUpperCase()})',
-                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade700),
-                                        ),
-                                        if (p.paymentDate != null)
-                                          Text(DateHelper.formatDateTime(p.paymentDate), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                                      ],
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '\u20B9 ${p.amount.toStringAsFixed(2)} (${p.paymentMethod.toUpperCase()})',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade700),
+                                          ),
+                                          if (p.paymentDate != null)
+                                            Text(DateHelper.formatDateTime(p.paymentDate), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                          if (p.notes != null && p.notes!.isNotEmpty)
+                                            Text('Note: ${p.notes!}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                        ],
+                                      ),
                                     ),
-                                    if (p.notes != null && p.notes!.isNotEmpty)
-                                      Text(p.notes!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                    IconButton(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      constraints: const BoxConstraints(),
+                                      icon: const Icon(Icons.edit_note_rounded, size: 20, color: AppColors.primary),
+                                      tooltip: 'Edit Payment Note',
+                                      onPressed: () => _editPaymentNote(p),
+                                    ),
                                   ],
                                 );
                               },
@@ -2637,6 +2646,46 @@ class _RepairDetailsScreenState extends State<RepairDetailsScreen> {
               ),
             ),
     );
+  }
+
+  Future<void> _editPaymentNote(RepairPayment payment) async {
+    final controller = TextEditingController(text: payment.notes ?? '');
+    final saved = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Payment Note', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: controller,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'e.g., UPI ref, GPay/PhonePe note...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved == null) return;
+
+    final res = await _repairRepository.updatePaymentNote(
+      repairId: _repair.id,
+      paymentId: payment.id,
+      notes: saved,
+    );
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() => _repair = res.data!);
+      AppFeedback.showSuccess(context, title: 'Updated', message: 'Payment note updated.');
+    } else {
+      AppFeedback.showError(context, title: 'Error', error: res.message);
+    }
   }
 
   Widget _buildRow(String label, String value, {bool isBold = false, Color? color, double fontSize = 14}) {

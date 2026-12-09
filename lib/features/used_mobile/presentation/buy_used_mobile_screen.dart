@@ -73,6 +73,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
   // Financials
   late final TextEditingController _purchasePriceController;
   String _paymentMode = 'Cash';
+  late final TextEditingController _purchasePaymentNoteController;
   DateTime _purchaseDate = DateTime.now();
   late final TextEditingController _purchaseNotesController;
 
@@ -250,6 +251,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
       text: m != null ? m.purchasePrice.toStringAsFixed(0) : '',
     );
     _paymentMode = m?.paymentMode ?? 'Cash';
+    _purchasePaymentNoteController = TextEditingController(text: m?.purchasePaymentNote ?? '');
     _purchaseDate = m?.purchaseDate ?? DateTime.now();
     _purchaseNotesController = TextEditingController(text: m?.purchaseNotes ?? '');
 
@@ -284,6 +286,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
     _conditionNotesController.dispose();
     _otherAccessoriesController.dispose();
     _purchasePriceController.dispose();
+    _purchasePaymentNoteController.dispose();
     _purchaseNotesController.dispose();
     super.dispose();
   }
@@ -692,6 +695,9 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
 
       'purchase_price': purchasePrice,
       'payment_mode': _paymentMode,
+      'purchase_payment_note': _purchasePaymentNoteController.text.trim().isNotEmpty
+          ? _purchasePaymentNoteController.text.trim()
+          : null,
       'purchase_date': _purchaseDate.toIso8601String().split('T').first,
       if (_purchaseNotesController.text.trim().isNotEmpty)
         'purchase_notes': _purchaseNotesController.text.trim(),
@@ -1516,6 +1522,14 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    CustomTextField(
+                      controller: _purchasePaymentNoteController,
+                      label: 'Payment Note (Optional)',
+                      hint: 'e.g. UPI Ref, GPay, Bank details',
+                      prefixIcon: Icons.receipt_long_rounded,
                     ),
                     const SizedBox(height: 12),
 

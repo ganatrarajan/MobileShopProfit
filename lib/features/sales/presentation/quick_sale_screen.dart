@@ -53,6 +53,7 @@ class QuickSaleScreenState extends State<QuickSaleScreen> {
 
   // Multi-Item List for Quick Sale
   final List<SaleItem> _items = [];
+  final _paymentNotesController = TextEditingController();
   String _paymentMethod = 'cash';
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -74,6 +75,7 @@ class QuickSaleScreenState extends State<QuickSaleScreen> {
     _customerNameController.dispose();
     _customerMobileController.dispose();
     _notesController.dispose();
+    _paymentNotesController.dispose();
     _discountController.dispose();
     _warrantyTermsController.dispose();
     super.dispose();
@@ -1364,6 +1366,7 @@ class QuickSaleScreenState extends State<QuickSaleScreen> {
         igstAmount: effectiveGst?.igstAmount ?? 0.0,
         paymentAmount: _total,
         paymentMethod: _paymentMethod,
+        paymentNotes: _paymentNotesController.text.trim(),
       );
 
       if (!mounted) return;
@@ -1752,6 +1755,13 @@ class QuickSaleScreenState extends State<QuickSaleScreen> {
                       _buildPaymentChip('card', 'Card', Icons.credit_card_rounded),
                       _buildPaymentChip('bank_transfer', 'Bank', Icons.account_balance_rounded),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  CustomTextField(
+                    label: 'Payment Note (Optional)',
+                    hint: 'e.g., UPI ref, GPay/PhonePe note, bank details',
+                    controller: _paymentNotesController,
+                    prefixIcon: Icons.note_alt_outlined,
                   ),
                 ],
               ),

@@ -192,6 +192,40 @@ class UsedMobileRepository {
     );
   }
 
+  /// Update note on an existing used mobile payment
+  Future<ApiResponse<UsedMobile>> updatePaymentNote({
+    required int mobileId,
+    required int paymentId,
+    String? notes,
+  }) async {
+    return await _client.put<UsedMobile>(
+      '${ApiEndpoints.usedMobiles}/$mobileId/payments/$paymentId',
+      body: {'notes': notes?.trim() ?? ''},
+      fromJson: (res) =>
+          UsedMobile.fromJson(Map<String, dynamic>.from(res as Map)),
+    );
+  }
+
+  /// Add or update testing warranty to a sold used mobile (Security PIN required)
+  Future<ApiResponse<UsedMobile>> addWarranty({
+    required int id,
+    required int warrantyDays,
+    String? warrantyTerms,
+    required String securityPin,
+  }) async {
+    return await _client.post<UsedMobile>(
+      '${ApiEndpoints.usedMobiles}/$id/warranty',
+      body: {
+        'warranty_days': warrantyDays,
+        'security_pin': securityPin,
+        if (warrantyTerms != null && warrantyTerms.trim().isNotEmpty)
+          'warranty_terms': warrantyTerms.trim(),
+      },
+      fromJson: (res) =>
+          UsedMobile.fromJson(Map<String, dynamic>.from(res as Map)),
+    );
+  }
+
   /// Delete an entry
   Future<ApiResponse<dynamic>> deleteUsedMobile(int id) async {
     return await _client.delete<dynamic>(

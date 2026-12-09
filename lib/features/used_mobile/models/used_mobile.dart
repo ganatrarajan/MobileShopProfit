@@ -44,6 +44,7 @@ class UsedMobile {
   final DateTime purchaseDate;
   final double purchasePrice;
   final String paymentMode;
+  final String? purchasePaymentNote;
   final String? purchaseNotes;
 
   final double repairCost;
@@ -119,6 +120,7 @@ class UsedMobile {
     required this.purchaseDate,
     required this.purchasePrice,
     this.paymentMode = 'Cash',
+    this.purchasePaymentNote,
     this.purchaseNotes,
     this.repairCost = 0.0,
     this.repairDetails,
@@ -249,6 +251,7 @@ class UsedMobile {
           : DateTime.now(),
       purchasePrice: _toDouble(json['purchase_price']),
       paymentMode: json['payment_mode']?.toString() ?? 'Cash',
+      purchasePaymentNote: json['purchase_payment_note']?.toString(),
       purchaseNotes: json['purchase_notes']?.toString(),
       repairCost: _toDouble(json['repair_cost']),
       repairDetails: json['repair_details']?.toString(),
@@ -333,6 +336,7 @@ class UsedMobile {
       'purchase_date': purchaseDate.toIso8601String().split('T').first,
       'purchase_price': purchasePrice,
       'payment_mode': paymentMode,
+      'purchase_payment_note': purchasePaymentNote,
       'purchase_notes': purchaseNotes,
       'repair_cost': repairCost,
       'repair_details': repairDetails,

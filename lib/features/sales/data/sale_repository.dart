@@ -200,6 +200,28 @@ class SaleRepository {
     return ApiResponse<Sale>(success: false, message: response.message);
   }
 
+  /// Update note on an existing sale payment
+  Future<ApiResponse<Sale>> updatePaymentNote({
+    required int saleId,
+    required int paymentId,
+    String? notes,
+  }) async {
+    final response = await _apiClient.put(
+      '${ApiEndpoints.sales}/$saleId/payments/$paymentId',
+      body: {'notes': notes?.trim() ?? ''},
+    );
+
+    if (response.success && response.data != null) {
+      final dynamic rawData = response.data;
+      final Map<String, dynamic> saleMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+          ? Map<String, dynamic>.from(rawData['data'])
+          : Map<String, dynamic>.from(rawData);
+      return ApiResponse<Sale>(success: true, message: response.message, data: Sale.fromJson(saleMap));
+    }
+
+    return ApiResponse<Sale>(success: false, message: response.message);
+  }
+
   /// Get payments list for a sale invoice
   Future<ApiResponse<List<SalePayment>>> getSalePayments(int saleId) async {
     final response = await _apiClient.get('${ApiEndpoints.sales}/$saleId/payments');

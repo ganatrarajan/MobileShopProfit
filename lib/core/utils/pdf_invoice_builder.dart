@@ -11,6 +11,7 @@ import 'date_helper.dart';
 import 'pdf_text_helper.dart';
 import '../storage/auth_storage.dart';
 import '../../features/sales/models/sale.dart';
+import '../../features/warranty/models/warranty.dart';
 
 class PdfInvoiceBuilder {
   // Brand color palette matching the requested sample design
@@ -573,73 +574,12 @@ class PdfInvoiceBuilder {
                               ),
                             ),
 
-                            if (sale.warranty != null && (sale.warranty!.durationDays > 0 || sale.warranty!.warrantyNumber.isNotEmpty)) ...[
-                              pw.SizedBox(height: 6),
-                              // Warranty Card
-                              pw.Container(
-                                decoration: pw.BoxDecoration(
-                                  color: cardBgBlue,
-                                  border: pw.Border.all(color: borderBlue, width: 0.8),
-                                  borderRadius: pw.BorderRadius.circular(6),
-                                ),
-                                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                child: pw.Column(
-                                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                                  children: [
-                                    pw.Row(
-                                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        pw.Text('Warranty:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: textMuted)),
-                                        pw.Container(
-                                          decoration: pw.BoxDecoration(
-                                            color: PdfColors.blue50,
-                                            borderRadius: pw.BorderRadius.circular(4),
-                                            border: pw.Border.all(color: PdfColors.blue200, width: 0.6),
-                                          ),
-                                          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                          child: pw.Text(
-                                            '${sale.warranty!.durationDays} Days',
-                                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: brandBlue),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    pw.SizedBox(height: 3),
-                                    pw.Row(
-                                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        pw.Text('Valid Until:', style: pw.TextStyle(fontSize: 7.5, color: textMuted)),
-                                        pw.Text(
-                                          DateHelper.formatDate(sale.warranty!.warrantyEndDate),
-                                          style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: textDark),
-                                        ),
-                                      ],
-                                    ),
-                                    if (sale.warranty!.warrantyNumber.isNotEmpty) ...[
-                                      pw.SizedBox(height: 1.5),
-                                      pw.Row(
-                                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          pw.Text('Warranty #:', style: pw.TextStyle(fontSize: 7.5, color: textMuted)),
-                                          pw.Text(
-                                            sale.warranty!.warrantyNumber,
-                                            style: pw.TextStyle(fontSize: 7.5, color: brandBlue, fontWeight: pw.FontWeight.bold),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    if ((sale.warranty!.warrantyTerms?.trim().isNotEmpty == true) || (sale.warranty!.notes?.trim().isNotEmpty == true)) ...[
-                                      pw.SizedBox(height: 2),
-                                      pw.Text(
-                                        'Note: ${PdfTextHelper.sanitize(sale.warranty!.warrantyTerms?.trim().isNotEmpty == true ? sale.warranty!.warrantyTerms!.trim() : sale.warranty!.notes!.trim())}',
-                                        style: pw.TextStyle(fontSize: 7, color: textMuted),
-                                        maxLines: 2,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
+                            pw.SizedBox(height: 6),
+                            _buildWarrantyPdfCard(
+                              warranty: sale.warranty,
+                              title: 'Warranty:',
+                              emptyNote: 'No warranty provided on this invoice.',
+                            ),
                             if (hasTax) ...[
                               pw.SizedBox(height: 6),
                               pw.Container(
@@ -693,13 +633,26 @@ class PdfInvoiceBuilder {
                                 ),
                               ),
                             ],
-                            pw.SizedBox(height: 6),
-                            PdfTextHelper.buildTermsWidget(
-                              terms: termsList,
-                              title: 'Terms & Conditions:',
-                              titleColor: headerNavy,
-                              textColor: textMuted,
-                            ),
+                            if (sale.notes != null && sale.notes!.trim().isNotEmpty) ...[
+                              pw.SizedBox(height: 6),
+                              pw.Container(
+                                width: double.infinity,
+                                padding: const pw.EdgeInsets.all(6),
+                                decoration: pw.BoxDecoration(
+                                  color: cardBgBlue,
+                                  border: pw.Border.all(color: borderBlue, width: 0.6),
+                                  borderRadius: pw.BorderRadius.circular(4),
+                                ),
+                                child: pw.Column(
+                                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                  children: [
+                                    pw.Text('Invoice Notes:', style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: headerNavy)),
+                                    pw.SizedBox(height: 2),
+                                    pw.Text(sale.notes!.trim(), style: pw.TextStyle(fontSize: 8, color: textDark)),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -824,6 +777,16 @@ class PdfInvoiceBuilder {
                       ),
                     ],
                   ),
+
+                  if (termsList.isNotEmpty) ...[
+                    pw.SizedBox(height: 10),
+                    PdfTextHelper.buildTermsWidget(
+                      terms: termsList,
+                      title: 'Terms & Conditions:',
+                      titleColor: headerNavy,
+                      textColor: textDark,
+                    ),
+                  ],
 
                   pw.Spacer(),
 
@@ -1377,79 +1340,11 @@ class PdfInvoiceBuilder {
                                 ],
                               ),
                             ),
-                            if (repair.warranty != null && (repair.warranty!.durationDays > 0 || repair.warranty!.warrantyNumber.isNotEmpty)) ...[
-                              pw.SizedBox(height: 5),
-                              // Warranty Card
-                              pw.Container(
-                                decoration: pw.BoxDecoration(
-                                  color: cardBgBlue,
-                                  border: pw.Border.all(color: borderBlue, width: 0.8),
-                                  borderRadius: pw.BorderRadius.circular(6),
-                                ),
-                                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                child: pw.Column(
-                                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                                  children: [
-                                    pw.Row(
-                                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        pw.Text('Repair Warranty:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: textMuted)),
-                                        pw.Container(
-                                          decoration: pw.BoxDecoration(
-                                            color: PdfColors.blue50,
-                                            borderRadius: pw.BorderRadius.circular(4),
-                                            border: pw.Border.all(color: PdfColors.blue200, width: 0.6),
-                                          ),
-                                          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                          child: pw.Text(
-                                            '${repair.warranty!.durationDays} Days',
-                                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: brandBlue),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    pw.SizedBox(height: 3),
-                                    pw.Row(
-                                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        pw.Text('Valid Until:', style: pw.TextStyle(fontSize: 7.5, color: textMuted)),
-                                        pw.Text(
-                                          DateHelper.formatDate(repair.warranty!.warrantyEndDate),
-                                          style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: textDark),
-                                        ),
-                                      ],
-                                    ),
-                                    if (repair.warranty!.warrantyNumber.isNotEmpty) ...[
-                                      pw.SizedBox(height: 1.5),
-                                      pw.Row(
-                                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          pw.Text('Warranty #:', style: pw.TextStyle(fontSize: 7.5, color: textMuted)),
-                                          pw.Text(
-                                            repair.warranty!.warrantyNumber,
-                                            style: pw.TextStyle(fontSize: 7.5, color: brandBlue, fontWeight: pw.FontWeight.bold),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    if ((repair.warranty!.warrantyTerms?.trim().isNotEmpty == true) || (repair.warranty!.notes?.trim().isNotEmpty == true)) ...[
-                                      pw.SizedBox(height: 2),
-                                      pw.Text(
-                                        'Note: ${PdfTextHelper.sanitize(repair.warranty!.warrantyTerms?.trim().isNotEmpty == true ? repair.warranty!.warrantyTerms!.trim() : repair.warranty!.notes!.trim())}',
-                                        style: pw.TextStyle(fontSize: 7, color: textMuted),
-                                        maxLines: 2,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                            pw.SizedBox(height: 6),
-                            PdfTextHelper.buildTermsWidget(
-                              terms: termsList,
-                              title: 'Terms & Conditions:',
-                              titleColor: headerNavy,
-                              textColor: textMuted,
+                            pw.SizedBox(height: 5),
+                            _buildWarrantyPdfCard(
+                              warranty: repair.warranty,
+                              title: 'Repair Warranty:',
+                              emptyNote: 'No warranty provided on this repair.',
                             ),
                           ],
                         ),
@@ -1523,6 +1418,16 @@ class PdfInvoiceBuilder {
                     ],
                   ),
 
+                  if (termsList.isNotEmpty) ...[
+                    pw.SizedBox(height: 10),
+                    PdfTextHelper.buildTermsWidget(
+                      terms: termsList,
+                      title: 'Terms & Conditions:',
+                      titleColor: headerNavy,
+                      textColor: textDark,
+                    ),
+                  ],
+
                   pw.Spacer(),
 
                   // 6. FOOTER SECTION
@@ -1588,4 +1493,114 @@ class PdfInvoiceBuilder {
     return pdf.save();
   }
 
+  static pw.Widget _buildWarrantyPdfCard({
+    required Warranty? warranty,
+    required String title,
+    required String emptyNote,
+  }) {
+    final hasWarranty = warranty != null && (warranty.durationDays > 0 || warranty.warrantyNumber.isNotEmpty);
+
+    if (!hasWarranty) {
+      return pw.Container(
+        decoration: pw.BoxDecoration(
+          color: PdfColor.fromHex('#FEF2F2'),
+          border: pw.Border.all(color: PdfColors.red200, width: 0.8),
+          borderRadius: pw.BorderRadius.circular(6),
+        ),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(title, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: textDark)),
+                pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromHex('#FEE2E2'),
+                    borderRadius: pw.BorderRadius.circular(4),
+                    border: pw.Border.all(color: PdfColors.red300, width: 0.6),
+                  ),
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  child: pw.Text(
+                    'NO WARRANTY',
+                    style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.red700),
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 2),
+            pw.Text(emptyNote, style: pw.TextStyle(fontSize: 7, color: textMuted)),
+          ],
+        ),
+      );
+    }
+
+    final noteText = (warranty.warrantyTerms?.trim().isNotEmpty == true)
+        ? warranty.warrantyTerms!.trim()
+        : (warranty.notes?.trim() ?? '');
+
+    return pw.Container(
+      decoration: pw.BoxDecoration(
+        color: PdfColor.fromHex('#ECFDF5'),
+        border: pw.Border.all(color: PdfColors.green500, width: 1.0),
+        borderRadius: pw.BorderRadius.circular(6),
+      ),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(title, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+              pw.Container(
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.green700,
+                  borderRadius: pw.BorderRadius.circular(4),
+                ),
+                padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                child: pw.Text(
+                  '${warranty.durationDays} DAYS COVERED',
+                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 3.5),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text('Valid Until:', style: pw.TextStyle(fontSize: 7.5, color: textDark)),
+              pw.Text(
+                DateHelper.formatDate(warranty.warrantyEndDate),
+                style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.green900),
+              ),
+            ],
+          ),
+          if (warranty.warrantyNumber.isNotEmpty) ...[
+            pw.SizedBox(height: 1.5),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text('Warranty #:', style: pw.TextStyle(fontSize: 7.5, color: textDark)),
+                pw.Text(
+                  warranty.warrantyNumber,
+                  style: pw.TextStyle(fontSize: 7.5, color: PdfColors.green900, fontWeight: pw.FontWeight.bold),
+                ),
+              ],
+            ),
+          ],
+          if (noteText.isNotEmpty) ...[
+            pw.SizedBox(height: 2.5),
+            pw.Text(
+              'Note: ${PdfTextHelper.sanitize(noteText)}',
+              style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold, color: PdfColors.green900),
+              maxLines: 2,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

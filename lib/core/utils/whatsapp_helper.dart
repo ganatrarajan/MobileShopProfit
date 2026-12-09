@@ -233,17 +233,23 @@ class WhatsAppHelper {
         } else {
           sb.writeln('* भुगतान स्थिति: पूरा भुगतान प्राप्त ✅ (PAID IN FULL)');
         }
+        if (sale.notes != null && sale.notes!.trim().isNotEmpty) {
+          sb.writeln('* नोट: ${sale.notes!.trim()}');
+        }
         if (sale.warranty != null && (sale.warranty!.durationDays > 0 || sale.warranty!.warrantyNumber.isNotEmpty)) {
           final w = sale.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ वारंटी विवरण (WARRANTY COVERAGE):');
-          sb.writeln('* वारंटी नंबर: #${w.warrantyNumber}');
-          sb.writeln('* वारंटी अवधि: ${w.durationDays} दिन (${DateHelper.formatDate(w.warrantyStartDate)} से ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* वैध तिथि: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} दिन शेष)');
+          sb.writeln('🛡️ *वारंटी विवरण (WARRANTY COVERED)* ✅');
+          sb.writeln('* वारंटी नंबर: *#${w.warrantyNumber}*');
+          sb.writeln('* वारंटी अवधि: *${w.durationDays} दिन* (${DateHelper.formatDate(w.warrantyStartDate)} से ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* वैध तिथि: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} दिन शेष)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* वारंटी नोट/शर्तें: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *वारंटी:* *NO WARRANTY (कोई वारंटी नहीं)*');
         }
         sb.writeln('');
         sb.writeln('आपके विश्वास और व्यापार के लिए धन्यवाद! 🤝✨');
@@ -276,17 +282,23 @@ class WhatsAppHelper {
         } else {
           sb.writeln('* પેમેન્ટ સ્થિતિ: પૂરેપૂરું ચૂકવાઈ ગયેલ છે ✅ (PAID IN FULL)');
         }
+        if (sale.notes != null && sale.notes!.trim().isNotEmpty) {
+          sb.writeln('* નોંધ: ${sale.notes!.trim()}');
+        }
         if (sale.warranty != null && (sale.warranty!.durationDays > 0 || sale.warranty!.warrantyNumber.isNotEmpty)) {
           final w = sale.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ વોરંટી વિગતો (WARRANTY COVERAGE):');
-          sb.writeln('* વોરંટી નંબર: #${w.warrantyNumber}');
-          sb.writeln('* વોરંટી સમયગાળો: ${w.durationDays} દિવસ (${DateHelper.formatDate(w.warrantyStartDate)} થી ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* માન્ય તારીખ: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} દિવસ બાકી)');
+          sb.writeln('🛡️ *વોરંટી વિગતો (WARRANTY COVERED)* ✅');
+          sb.writeln('* વોરંટી નંબર: *#${w.warrantyNumber}*');
+          sb.writeln('* વોરંટી સમયગાળો: *${w.durationDays} દિવસ* (${DateHelper.formatDate(w.warrantyStartDate)} થી ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* માન્ય તારીખ: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} દિવસ બાકી)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* વોરંટી શરતો/નોંધ: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *વોરંટી:* *NO WARRANTY (કોઈ વોરંટી નથી)*');
         }
         sb.writeln('');
         sb.writeln('અમારા પર વિશ્વાસ મૂકવા બદલ આભાર! આપનો દિવસ શુભ રહે! 🤝✨');
@@ -320,17 +332,23 @@ class WhatsAppHelper {
         } else {
           sb.writeln('* Status: PAID IN FULL ✅');
         }
+        if (sale.notes != null && sale.notes!.trim().isNotEmpty) {
+          sb.writeln('* Invoice Note: ${sale.notes!.trim()}');
+        }
         if (sale.warranty != null && (sale.warranty!.durationDays > 0 || sale.warranty!.warrantyNumber.isNotEmpty)) {
           final w = sale.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ WARRANTY COVERAGE:');
-          sb.writeln('* Warranty No: #${w.warrantyNumber}');
-          sb.writeln('* Duration: ${w.durationDays} Days (${DateHelper.formatDate(w.warrantyStartDate)} to ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* Valid Until: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} Days remaining)');
+          sb.writeln('🛡️ *WARRANTY COVERED* ✅');
+          sb.writeln('* Warranty No: *#${w.warrantyNumber}*');
+          sb.writeln('* Duration: *${w.durationDays} Days* (${DateHelper.formatDate(w.warrantyStartDate)} to ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* Valid Until: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} Days remaining)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* Warranty Note / Terms: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *Warranty:* *NO WARRANTY*');
         }
         sb.writeln('');
         sb.writeln('Thank you for your business! Have a wonderful day! 🤝✨');
@@ -797,14 +815,17 @@ class WhatsAppHelper {
         if (repair.warranty != null && (repair.warranty!.durationDays > 0 || repair.warranty!.warrantyNumber.isNotEmpty)) {
           final w = repair.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ वारंटी विवरण (WARRANTY COVERAGE):');
-          sb.writeln('* वारंटी नंबर: #${w.warrantyNumber}');
-          sb.writeln('* वारंटी अवधि: ${w.durationDays} दिन (${DateHelper.formatDate(w.warrantyStartDate)} से ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* वैध तिथि: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} दिन शेष)');
+          sb.writeln('🛡️ *वारंटी विवरण (WARRANTY COVERED)* ✅');
+          sb.writeln('* वारंटी नंबर: *#${w.warrantyNumber}*');
+          sb.writeln('* वारंटी अवधि: *${w.durationDays} दिन* (${DateHelper.formatDate(w.warrantyStartDate)} से ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* वैध तिथि: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} दिन शेष)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* वारंटी नोट/शर्तें: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *वारंटी:* *NO WARRANTY (कोई वारंटी नहीं)*');
         }
 
         sb.writeln('');
@@ -894,14 +915,17 @@ class WhatsAppHelper {
         if (repair.warranty != null && (repair.warranty!.durationDays > 0 || repair.warranty!.warrantyNumber.isNotEmpty)) {
           final w = repair.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ વોરંટી વિગતો (WARRANTY COVERAGE):');
-          sb.writeln('* વોરંટી નંબર: #${w.warrantyNumber}');
-          sb.writeln('* વોરંટી સમયગાળો: ${w.durationDays} દિવસ (${DateHelper.formatDate(w.warrantyStartDate)} થી ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* માન્ય તારીખ: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} દિવસ બાકી)');
+          sb.writeln('🛡️ *વોરંટી વિગતો (WARRANTY COVERED)* ✅');
+          sb.writeln('* વોરંટી નંબર: *#${w.warrantyNumber}*');
+          sb.writeln('* વોરંટી સમયગાળો: *${w.durationDays} દિવસ* (${DateHelper.formatDate(w.warrantyStartDate)} થી ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* માન્ય તારીખ: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} દિવસ બાકી)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* વોરંટી શરતો/નોંધ: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *વોરંટી:* *NO WARRANTY (કોઈ વોરંટી નથી)*');
         }
 
         sb.writeln('');
@@ -992,14 +1016,17 @@ class WhatsAppHelper {
         if (repair.warranty != null && (repair.warranty!.durationDays > 0 || repair.warranty!.warrantyNumber.isNotEmpty)) {
           final w = repair.warranty!;
           sb.writeln('');
-          sb.writeln('🛡️ WARRANTY COVERAGE:');
-          sb.writeln('* Warranty No: #${w.warrantyNumber}');
-          sb.writeln('* Duration: ${w.durationDays} Days (${DateHelper.formatDate(w.warrantyStartDate)} to ${DateHelper.formatDate(w.warrantyEndDate)})');
-          sb.writeln('* Valid Until: ${DateHelper.formatDate(w.warrantyEndDate)} (${w.daysRemaining} Days remaining)');
+          sb.writeln('🛡️ *WARRANTY COVERED* ✅');
+          sb.writeln('* Warranty No: *#${w.warrantyNumber}*');
+          sb.writeln('* Duration: *${w.durationDays} Days* (${DateHelper.formatDate(w.warrantyStartDate)} to ${DateHelper.formatDate(w.warrantyEndDate)})');
+          sb.writeln('* Valid Until: *${DateHelper.formatDate(w.warrantyEndDate)}* (${w.daysRemaining} Days remaining)');
           final note = (w.warrantyTerms?.trim().isNotEmpty == true) ? w.warrantyTerms!.trim() : w.notes?.trim();
           if (note != null && note.isNotEmpty) {
             sb.writeln('* Warranty Note / Terms: $note');
           }
+        } else {
+          sb.writeln('');
+          sb.writeln('🛡️ *Warranty:* *NO WARRANTY*');
         }
 
         sb.writeln('');
@@ -1993,7 +2020,13 @@ class WhatsAppHelper {
         sb.writeln('💰 *ચુકવણી વિગતો (PAYMENT CONFIRMATION)*:');
         sb.writeln('* ચૂકવેલ રકમ: *₹${mobile.purchasePrice.toStringAsFixed(2)}* ✅');
         sb.writeln('* પેમેન્ટ મોડ: ${mobile.paymentMode}');
+        if (mobile.purchasePaymentNote != null && mobile.purchasePaymentNote!.trim().isNotEmpty) {
+          sb.writeln('* પેમેન્ટ નોટ: ${mobile.purchasePaymentNote!.trim()}');
+        }
         sb.writeln('* સ્થિતિ: પૂરેપૂરી રકમ પ્રાપ્ત થયેલ છે.');
+        if (mobile.purchaseNotes != null && mobile.purchaseNotes!.trim().isNotEmpty) {
+          sb.writeln('* નોંધ: ${mobile.purchaseNotes!.trim()}');
+        }
         sb.writeln('');
         sb.writeln('🛡️ *માલિકી ઘોષણા*: આ ડિવાઇસની કાયદેસર માલિકીની ચકાસણી કરવામાં આવી છે.');
         sb.writeln('');
@@ -2017,7 +2050,13 @@ class WhatsAppHelper {
         sb.writeln('💰 *भुगतान विवरण (PAYMENT CONFIRMATION)*:');
         sb.writeln('* भुगतान राशि: *₹${mobile.purchasePrice.toStringAsFixed(2)}* ✅');
         sb.writeln('* भुगतान माध्यम: ${mobile.paymentMode}');
+        if (mobile.purchasePaymentNote != null && mobile.purchasePaymentNote!.trim().isNotEmpty) {
+          sb.writeln('* भुगतान नोट: ${mobile.purchasePaymentNote!.trim()}');
+        }
         sb.writeln('* स्थिति: पूर्ण भुगतान संपन्न।');
+        if (mobile.purchaseNotes != null && mobile.purchaseNotes!.trim().isNotEmpty) {
+          sb.writeln('* नोट्स / रिमार्क्स: ${mobile.purchaseNotes!.trim()}');
+        }
         sb.writeln('');
         sb.writeln('🛡️ *स्वामित्व घोषणा*: डिवाइस के वैध स्वामित्व सत्यापन के साथ यह रसीद जारी की गई है।');
         sb.writeln('');
@@ -2042,7 +2081,13 @@ class WhatsAppHelper {
         sb.writeln('💰 *PAYMENT CONFIRMATION*:');
         sb.writeln('* Purchase Amount: *₹${mobile.purchasePrice.toStringAsFixed(2)}* ✅');
         sb.writeln('* Payment Mode: ${mobile.paymentMode}');
+        if (mobile.purchasePaymentNote != null && mobile.purchasePaymentNote!.trim().isNotEmpty) {
+          sb.writeln('* Payment Note: ${mobile.purchasePaymentNote!.trim()}');
+        }
         sb.writeln('* Status: Paid in full to seller.');
+        if (mobile.purchaseNotes != null && mobile.purchaseNotes!.trim().isNotEmpty) {
+          sb.writeln('* Notes: ${mobile.purchaseNotes!.trim()}');
+        }
         sb.writeln('');
         sb.writeln('🛡️ *Ownership Undertaking*: Stored with verified legal seller declaration.');
         sb.writeln('');
@@ -2066,6 +2111,13 @@ class WhatsAppHelper {
     final invoiceNum = mobile.saleInvoiceNumber?.isNotEmpty == true ? mobile.saleInvoiceNumber! : 'UMS-${mobile.id}';
     final dateStr = DateHelper.formatDate((mobile.saleDate ?? DateTime.now()).toIso8601String());
     final warrantyDays = mobile.warrantyDays ?? 0;
+    final paymentNotesList = mobile.payments
+        .map((p) => p.notes?.trim() ?? '')
+        .where((n) => n.isNotEmpty)
+        .toList();
+    final paymentNotesText = paymentNotesList.join(' | ');
+    final saleNotesText = mobile.saleNotes?.trim() ?? '';
+    final warrantyTermsText = mobile.warrantyTerms?.trim() ?? '';
 
     final sb = StringBuffer();
 
@@ -2094,13 +2146,22 @@ class WhatsAppHelper {
           sb.writeln('* કુલ ચૂકવેલ રકમ: *₹${mobile.effectiveAmountPaid.toStringAsFixed(2)}* ✅ (સંપૂર્ણ ચૂકતે)');
         }
         sb.writeln('* પેમેન્ટ મોડ: ${mobile.salePaymentMode ?? 'Cash'}');
+        if (paymentNotesText.isNotEmpty) {
+          sb.writeln('* પેમેન્ટ નોટ: $paymentNotesText');
+        }
+        if (saleNotesText.isNotEmpty) {
+          sb.writeln('* બિલ નોટ: $saleNotesText');
+        }
         sb.writeln('');
         if (warrantyDays > 0) {
-          sb.writeln('🛡️ *ટેસ્ટિંગ વોરંટી (TESTING WARRANTY)*:');
+          sb.writeln('🛡️ *ટેસ્ટિંગ વોરંટી (TESTING WARRANTY COVERED)* ✅:');
           sb.writeln('* સમયગાળો: *$warrantyDays દિવસ ટેસ્ટિંગ વોરંટી*');
           sb.writeln('* નોંધ: વોરંટી મધરબોર્ડ/હાર્ડવેર માટે માન્ય છે (તૂટફૂટ કે પાણીથી નુકસાન બાકાત રહેશે).');
+          if (warrantyTermsText.isNotEmpty) {
+            sb.writeln('* શરતો: $warrantyTermsText');
+          }
         } else {
-          sb.writeln('🛡️ *વોરંટી*: તપાસીને ચાલુ સ્થિતિમાં આપવામાં આવેલ છે.');
+          sb.writeln('🛡️ *વોરંટી:* *NO WARRANTY (કોઈ વોરંટી નથી)* — તપાસીને ચાલુ સ્થિતિમાં આપવામાં આવેલ છે.');
         }
         sb.writeln('');
         sb.writeln('અમારા પર વિશ્વાસ મૂકવા બદલ આભાર! આપનો દિવસ શુભ રહે! 🤝✨');
@@ -2130,13 +2191,22 @@ class WhatsAppHelper {
           sb.writeln('* कुल भुगतान: *₹${mobile.effectiveAmountPaid.toStringAsFixed(2)}* ✅ (पूर्ण भुगतान)');
         }
         sb.writeln('* भुगतान माध्यम: ${mobile.salePaymentMode ?? 'Cash'}');
+        if (paymentNotesText.isNotEmpty) {
+          sb.writeln('* भुगतान नोट: $paymentNotesText');
+        }
+        if (saleNotesText.isNotEmpty) {
+          sb.writeln('* सेल नोट्स: $saleNotesText');
+        }
         sb.writeln('');
         if (warrantyDays > 0) {
-          sb.writeln('🛡️ *टेस्टिंग वारंटी (TESTING WARRANTY)*:');
+          sb.writeln('🛡️ *टेस्टिंग वारंटी (TESTING WARRANTY COVERED)* ✅:');
           sb.writeln('* अवधि: *$warrantyDays दिन की टेस्टिंग वारंटी*');
           sb.writeln('* नोट: वारंटी इंटरनल हार्डवेयर/मदरबोर्ड के लिए मान्य है (फिजिकल डैमेज और लिक्विड डैमेज शामिल नहीं है)।');
+          if (warrantyTermsText.isNotEmpty) {
+            sb.writeln('* शर्तें: $warrantyTermsText');
+          }
         } else {
-          sb.writeln('🛡️ *वारंटी*: फोन चेक करके चालू स्थिति में डिलीवर किया गया है।');
+          sb.writeln('🛡️ *वारंटी:* *NO WARRANTY (कोई वारंटी नहीं)* — फोन चेक करके चालू स्थिति में डिलीवर किया गया है।');
         }
         sb.writeln('');
         sb.writeln('हमारे स्टोर पर विश्वास करने के लिए धन्यवाद! आपका दिन शुभ हो! 🤝✨');
@@ -2167,11 +2237,22 @@ class WhatsAppHelper {
           sb.writeln('* Total Paid: *₹${mobile.effectiveAmountPaid.toStringAsFixed(2)}* ✅ (Paid in Full)');
         }
         sb.writeln('* Payment Mode: ${mobile.salePaymentMode ?? 'Cash'}');
+        if (paymentNotesText.isNotEmpty) {
+          sb.writeln('* Payment Note: $paymentNotesText');
+        }
+        if (saleNotesText.isNotEmpty) {
+          sb.writeln('* Notes: $saleNotesText');
+        }
         sb.writeln('');
         if (warrantyDays > 0) {
-          sb.writeln('🛡️ *TESTING WARRANTY*:');
+          sb.writeln('🛡️ *TESTING WARRANTY COVERED* ✅:');
           sb.writeln('* Duration: *$warrantyDays Days Testing Warranty*');
           sb.writeln('* Terms: Hardware testing coverage (Physical & liquid damages excluded).');
+          if (warrantyTermsText.isNotEmpty) {
+            sb.writeln('* Custom Terms: $warrantyTermsText');
+          }
+        } else {
+          sb.writeln('🛡️ *Warranty:* *NO WARRANTY* (Sold in tested working condition).');
         }
         sb.writeln('');
         sb.writeln('Thank you for trusting us! Enjoy your new device! 🤝✨');

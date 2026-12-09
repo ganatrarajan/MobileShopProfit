@@ -10,6 +10,7 @@ import '../../../../core/utils/whatsapp_helper.dart';
 import '../../../../core/widgets/whatsapp_icon.dart';
 import '../data/used_mobile_repository.dart';
 import '../models/used_mobile.dart';
+import '../../settings/presentation/widgets/security_pin_dialogs.dart';
 import 'buy_used_mobile_screen.dart';
 import 'used_mobile_pdf_screen.dart';
 import 'widgets/add_repair_expense_modal.dart';
@@ -196,7 +197,11 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
                     if (isSold) ...[
                       const SizedBox(height: 16),
                       // Buyer & Warranty Card
+                      // Buyer & Sale Card
                       _buildBuyerCard(isDark),
+                      const SizedBox(height: 16),
+                      // Separate Warranty Card (Editable with Security PIN)
+                      _buildWarrantyCard(isDark),
                     ],
 
                     const SizedBox(height: 24),
@@ -958,6 +963,8 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
             const SizedBox(height: 8),
           ],
           _detailRow('Payment Mode', _mobile.paymentMode),
+          if (_mobile.purchasePaymentNote != null && _mobile.purchasePaymentNote!.isNotEmpty)
+            _detailRow('Payment Note', _mobile.purchasePaymentNote!),
           if (_mobile.purchaseNotes != null && _mobile.purchaseNotes!.isNotEmpty)
             _detailRow('Purchase Notes', _mobile.purchaseNotes!),
         ],
@@ -1162,10 +1169,6 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
             ),
           ],
           _detailRow('Payment Mode', _mobile.salePaymentMode ?? 'Cash'),
-          if (_mobile.warrantyDays != null && _mobile.warrantyDays! > 0)
-            _detailRow('Testing Warranty', '${_mobile.warrantyDays} Days Guarantee'),
-          if (_mobile.warrantyTerms != null && _mobile.warrantyTerms!.isNotEmpty)
-            _detailRow('Warranty Terms', _mobile.warrantyTerms!),
           if (_mobile.saleNotes != null && _mobile.saleNotes!.isNotEmpty)
             _detailRow('Sale Notes', _mobile.saleNotes!),
 
@@ -1196,22 +1199,31 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          DateHelper.formatDate(p.paymentDate.toIso8601String()),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          '${p.paymentMode}${p.notes != null && p.notes!.isNotEmpty ? ' • ${p.notes}' : ''}',
-                          style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                        ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            DateHelper.formatDate(p.paymentDate.toIso8601String()),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${p.paymentMode}${p.notes != null && p.notes!.isNotEmpty ? ' • ${p.notes}' : ''}',
+                            style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
                     ),
                     Text(
                       '+₹${p.amount.toStringAsFixed(2)}',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.green),
+                    ),
+                    IconButton(
+                      padding: const EdgeInsets.only(left: 4),
+                      constraints: const BoxConstraints(),
+                      icon: const Icon(Icons.edit_note_rounded, size: 19, color: AppColors.primary),
+                      tooltip: 'Edit Payment Note',
+                      onPressed: () => _editPaymentNote(p),
                     ),
                   ],
                 );
@@ -1221,6 +1233,383 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _editPaymentNote(UsedMobilePayment payment) async {
+    final controller = TextEditingController(text: payment.notes ?? '');
+    final saved = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Payment Note', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: controller,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'e.g., UPI ref, GPay/PhonePe note...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved == null) return;
+
+    final res = await _repo.updatePaymentNote(
+      mobileId: _mobile.id,
+      paymentId: payment.id,
+      notes: saved,
+    );
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() => _mobile = res.data!);
+      AppFeedback.showSuccess(context, title: 'Updated', message: 'Payment note updated.');
+    } else {
+      AppFeedback.showError(context, title: 'Error', error: res.message);
+    }
+  }
+
+  Widget _buildWarrantyCard(bool isDark) {
+    final warrantyDays = _mobile.warrantyDays ?? 0;
+    final hasWarranty = warrantyDays > 0;
+    final expiryDate = (hasWarranty && _mobile.saleDate != null)
+        ? _mobile.saleDate!.add(Duration(days: warrantyDays))
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: hasWarranty
+              ? AppColors.accent.withOpacity(0.35)
+              : Colors.red.withOpacity(0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          hasWarranty ? Icons.verified_user_rounded : Icons.gpp_maybe_rounded,
+                          size: 18,
+                          color: hasWarranty ? AppColors.accent : Colors.red,
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Testing Warranty',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: hasWarranty
+                            ? AppColors.accent.withOpacity(0.12)
+                            : Colors.red.withOpacity(0.10),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        hasWarranty ? '$warrantyDays DAYS COVERED' : 'NO WARRANTY',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: hasWarranty ? AppColors.accent : Colors.red.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _showWarrantyBottomSheet,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.primary.withOpacity(0.35)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        hasWarranty ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        hasWarranty ? 'Edit' : 'Add Warranty',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (hasWarranty) ...[
+            _detailRow('Coverage', '$warrantyDays Days Testing Warranty'),
+            if (expiryDate != null)
+              _detailRow('Valid Till', DateHelper.formatDate(expiryDate.toIso8601String())),
+            if (_mobile.warrantyTerms != null && _mobile.warrantyTerms!.trim().isNotEmpty)
+              _detailRow('Warranty Terms', _mobile.warrantyTerms!.trim()),
+          ] else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.red.withOpacity(0.18)),
+              ),
+              child: const Text(
+                'Sold without testing warranty. Tap "Add Warranty" (Security PIN required) to add coverage.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showWarrantyBottomSheet() async {
+    final existingDays = _mobile.warrantyDays ?? 0;
+    final daysController = TextEditingController(text: existingDays > 0 ? existingDays.toString() : '7');
+    final termsController = TextEditingController(
+      text: _mobile.warrantyTerms ?? '',
+    );
+    const presets = [0, 7, 15, 30, 60, 90, 180, 365];
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+          final currentDays = int.tryParse(daysController.text.trim()) ?? 0;
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            ),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              existingDays > 0 ? 'Edit Testing Warranty' : 'Add Testing Warranty',
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Quick Select Days',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: presets.map((d) {
+                          final selected = currentDays == d;
+                          return ChoiceChip(
+                            label: Text(
+                              d == 0 ? 'No Warranty' : '$d Days',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                                color: selected ? Colors.white : null,
+                              ),
+                            ),
+                            selected: selected,
+                            selectedColor: d == 0 ? Colors.red.shade600 : AppColors.primary,
+                            onSelected: (_) {
+                              setSheetState(() {
+                                daysController.text = d.toString();
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: daysController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Warranty Days (0 = No Warranty) *',
+                          hintText: 'e.g., 0, 7, 15, 30',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (_) => setSheetState(() {}),
+                      ),
+                      if (currentDays > 0) ...[
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: termsController,
+                          maxLines: 2,
+                          decoration: InputDecoration(
+                            labelText: 'Warranty Terms (Optional)',
+                            hintText: 'e.g., No physical/liquid damage covered',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                final parsed = int.tryParse(daysController.text.trim());
+                                if (parsed == null || parsed < 0) {
+                                  AppFeedback.showError(
+                                    sheetCtx,
+                                    title: 'Invalid Days',
+                                    error: 'Enter 0 or a valid number of days.',
+                                  );
+                                  return;
+                                }
+                                Navigator.pop(ctx, true);
+                              },
+                              icon: const Icon(Icons.lock_outline_rounded, size: 17),
+                              label: const Text('Save Warranty', style: TextStyle(fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    final days = int.tryParse(daysController.text.trim()) ?? 0;
+    final terms = termsController.text.trim();
+    Future.delayed(const Duration(milliseconds: 400), () {
+      daysController.dispose();
+      termsController.dispose();
+    });
+
+    if (confirmed != true || !mounted) return;
+
+    UsedMobile? updatedMobile;
+    final pin = await SecurityPinPromptDialog.show(
+      context,
+      title: existingDays > 0 ? 'Edit Warranty' : 'Add Warranty',
+      message: days > 0
+          ? 'Enter your 4-digit Security PIN to set $days-day testing warranty.'
+          : 'Enter your 4-digit Security PIN to set warranty to No Warranty.',
+      confirmLabel: 'Confirm & Save',
+      onConfirmAction: (enteredPin) async {
+        final res = await _repo.addWarranty(
+          id: _mobile.id,
+          warrantyDays: days,
+          warrantyTerms: days > 0 && terms.isNotEmpty ? terms : null,
+          securityPin: enteredPin,
+        );
+        if (res.success && res.data != null) {
+          updatedMobile = res.data;
+        }
+        return res;
+      },
+    );
+
+    if (pin != null && updatedMobile != null && mounted) {
+      setState(() => _mobile = updatedMobile!);
+      AppFeedback.showSuccess(
+        context,
+        title: 'Warranty Updated',
+        message: days > 0 ? '$days-day testing warranty saved.' : 'Updated to No Warranty.',
+      );
+    }
   }
 
   Widget _detailRow(String label, String value) {

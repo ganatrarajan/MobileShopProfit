@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../config/env_config.dart';
 import '../storage/auth_storage.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/used_mobile/models/used_mobile.dart';
@@ -22,20 +24,48 @@ class PdfUsedMobileBuilder {
 
   static Future<Uint8List?> _loadMediaBytes(String? rawPath) async {
     if (rawPath == null || rawPath.trim().isEmpty) return null;
-    final path = rawPath.trim();
+    var path = rawPath.trim();
+
+    if (path.startsWith('data:image/') || path.contains(';base64,')) {
+      try {
+        final base64String = path.contains(';base64,') ? path.split(';base64,').last : path;
+        return base64Decode(base64String.replaceAll('\n', '').replaceAll('\r', '').trim());
+      } catch (_) {}
+    }
+
     try {
-      if (path.startsWith('http://') || path.startsWith('https://')) {
-        final request = await HttpClient().getUrl(Uri.parse(path));
-        final response = await request.close();
-        if (response.statusCode == 200) {
-          final bytes = await response.fold<List<int>>([], (prev, elem) => prev..addAll(elem));
-          return Uint8List.fromList(bytes);
+      final file = File(path);
+      if (await file.exists()) {
+        return await file.readAsBytes();
+      }
+    } catch (_) {}
+
+    try {
+      final baseHostUri = Uri.parse(EnvConfig.webBaseUrl);
+      if (!path.startsWith('http://') && !path.startsWith('https://')) {
+        final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+        if (!cleanPath.startsWith('storage/')) {
+          path = '${EnvConfig.webBaseUrl}/storage/$cleanPath';
+        } else {
+          path = '${EnvConfig.webBaseUrl}/$cleanPath';
         }
       } else {
-        final file = File(path);
-        if (await file.exists()) {
-          return await file.readAsBytes();
+        final uri = Uri.parse(path);
+        if (uri.host == 'localhost' || uri.host == '127.0.0.1') {
+          path = uri.replace(
+            scheme: baseHostUri.scheme,
+            host: baseHostUri.host,
+            port: baseHostUri.hasPort ? baseHostUri.port : null,
+          ).toString();
         }
+      }
+
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+      final request = await client.getUrl(Uri.parse(path)).timeout(const Duration(seconds: 5));
+      final response = await request.close().timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final bytes = await response.fold<List<int>>([], (prev, elem) => prev..addAll(elem)).timeout(const Duration(seconds: 5));
+        return Uint8List.fromList(bytes);
       }
     } catch (_) {}
     return null;
@@ -76,24 +106,35 @@ class PdfUsedMobileBuilder {
         if (rawGst != null && rawGst.toString().trim().isNotEmpty) {
           shopGstin = rawGst.toString().trim();
         }
-        if (shopGstin.isEmpty) {
+        dynamic logoPath = shop['logo_url'] ?? shop['logo_path'] ?? shop['logo'];
+        dynamic sigPath = shop['signature_url'] ?? shop['signature_path'] ?? shop['signature'];
+        dynamic rawTerms = shop['terms_and_conditions'] ?? shop['terms'];
+
+        if (shopGstin.isEmpty || logoPath == null || sigPath == null) {
           try {
             final fresh = await AuthRepository().fetchShop();
             if (fresh.success && fresh.data is Map) {
               final shopData = fresh.data as Map;
-              final g = (shopData['gst_number'] ?? shopData['gstin'])?.toString().trim();
-              if (g != null && g.isNotEmpty) shopGstin = g;
+              if (shopGstin.isEmpty) {
+                final g = (shopData['gst_number'] ?? shopData['gstin'])?.toString().trim();
+                if (g != null && g.isNotEmpty) shopGstin = g;
+              }
+              if (shopPan.isEmpty && shopData['pan_number'] != null) {
+                shopPan = shopData['pan_number'].toString().trim();
+              }
+              logoPath ??= shopData['logo_url'] ?? shopData['logo_path'] ?? shopData['logo'];
+              sigPath ??= shopData['signature_url'] ?? shopData['signature_path'] ?? shopData['signature'];
+              rawTerms ??= shopData['terms_and_conditions'] ?? shopData['terms'];
             }
           } catch (_) {}
         }
-        if (shop['pan_number'] != null) shopPan = shop['pan_number'].toString().trim();
+        if (shop['pan_number'] != null && shopPan.isEmpty) {
+          shopPan = shop['pan_number'].toString().trim();
+        }
 
-        final rawTerms = shop['terms_and_conditions'] ?? shop['terms'];
         final shopTerms = PdfTextHelper.parseTerms(rawTerms);
 
-        final logoPath = shop['logo_path'] ?? shop['logo_url'] ?? shop['logo'];
         logoBytes = await _loadMediaBytes(logoPath?.toString());
-        final sigPath = shop['signature_path'] ?? shop['signature_url'] ?? shop['signature'];
         signatureBytes = await _loadMediaBytes(sigPath?.toString());
 
         return {
@@ -396,9 +437,46 @@ class PdfUsedMobileBuilder {
                             style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: successGreen)),
                       ],
                     ),
+                    if (mobile.purchasePaymentNote != null && mobile.purchasePaymentNote!.trim().isNotEmpty) ...[
+                      pw.SizedBox(height: 4),
+                      pw.Align(
+                        alignment: pw.Alignment.centerLeft,
+                        child: pw.Text(
+                          'Payment Note: ${mobile.purchasePaymentNote!.trim()}',
+                          style: pw.TextStyle(fontSize: 8, color: textDark),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
+
+              if (mobile.purchaseNotes != null && mobile.purchaseNotes!.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 8),
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: pw.BoxDecoration(
+                    color: cardBg,
+                    borderRadius: pw.BorderRadius.circular(4),
+                    border: pw.Border.all(color: borderSlate),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'NOTES / REMARKS:',
+                        style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: headerNavy),
+                      ),
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        mobile.purchaseNotes!.trim(),
+                        style: pw.TextStyle(fontSize: 8, color: textDark),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               pw.SizedBox(height: 12),
 
@@ -824,28 +902,139 @@ class PdfUsedMobileBuilder {
                 ],
               ),
 
-              pw.SizedBox(height: 12),
+              pw.SizedBox(height: 10),
 
-              // Testing Warranty Terms (Only displayed if warranty is added)
+              // Sale Notes & Payment Notes (if any)
+              ...() {
+                final paymentNotesList = mobile.payments
+                    .map((p) => p.notes?.trim() ?? '')
+                    .where((n) => n.isNotEmpty)
+                    .toList();
+                final hasSaleNotes = mobile.saleNotes != null && mobile.saleNotes!.trim().isNotEmpty;
+                if (!hasSaleNotes && paymentNotesList.isEmpty) return <pw.Widget>[];
+                return <pw.Widget>[
+                  pw.Container(
+                    width: double.infinity,
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: pw.BoxDecoration(
+                      color: cardBg,
+                      borderRadius: pw.BorderRadius.circular(4),
+                      border: pw.Border.all(color: borderSlate),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        if (paymentNotesList.isNotEmpty) ...[
+                          pw.Text(
+                            'PAYMENT NOTE:',
+                            style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: headerNavy),
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            paymentNotesList.join(' | '),
+                            style: pw.TextStyle(fontSize: 8, color: textDark),
+                          ),
+                        ],
+                        if (paymentNotesList.isNotEmpty && hasSaleNotes) pw.SizedBox(height: 4),
+                        if (hasSaleNotes) ...[
+                          pw.Text(
+                            'SALE NOTES / REMARKS:',
+                            style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: headerNavy),
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            mobile.saleNotes!.trim(),
+                            style: pw.TextStyle(fontSize: 8, color: textDark),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(height: 8),
+                ];
+              }(),
+
+              // Testing Warranty Highlight Card (or explicit No Warranty card)
               if (warrantyDays > 0)
                 pw.Container(
-                  padding: const pw.EdgeInsets.all(8),
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: pw.BoxDecoration(
-                    color: cardBg,
-                    borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(color: borderSlate),
+                    color: PdfColor.fromHex('#ECFDF5'),
+                    borderRadius: pw.BorderRadius.circular(5),
+                    border: pw.Border.all(color: PdfColors.green500, width: 1.0),
                   ),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text('TESTING WARRANTY TERMS & CONDITIONS:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: headerNavy)),
-                      pw.SizedBox(height: 3),
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text('TESTING WARRANTY TERMS & CONDITIONS:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            decoration: pw.BoxDecoration(
+                              color: PdfColors.green700,
+                              borderRadius: pw.BorderRadius.circular(4),
+                            ),
+                            child: pw.Text(
+                              '$warrantyDays DAYS COVERED',
+                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.SizedBox(height: 4),
                       pw.Text(
                         '1. Testing warranty covers internal functional hardware defects (motherboard/network/mic/speaker).\n'
                         '2. Warranty is STRICTLY VOID if the device suffers physical drop damage, cracked glass/display, water/liquid ingress, or has been opened by any unauthorized technician.\n'
                         '3. Warranty slip or digital invoice is mandatory for any claim.\n'
                         '4. Pre-owned phones are sold in inspected working condition; no cash refunds provided.',
-                        style: pw.TextStyle(fontSize: 7.2, color: textDark, height: 1.3),
+                        style: pw.TextStyle(fontSize: 7.2, color: PdfColors.green900, height: 1.3),
+                      ),
+                      if (mobile.warrantyTerms != null && mobile.warrantyTerms!.trim().isNotEmpty) ...[
+                        pw.SizedBox(height: 3),
+                        pw.Text(
+                          'Additional Terms: ${mobile.warrantyTerms!.trim()}',
+                          style: pw.TextStyle(fontSize: 7.2, fontWeight: pw.FontWeight.bold, color: PdfColors.green900),
+                        ),
+                      ],
+                    ],
+                  ),
+                )
+              else
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromHex('#FEF2F2'),
+                    borderRadius: pw.BorderRadius.circular(5),
+                    border: pw.Border.all(color: PdfColors.red200, width: 0.8),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('WARRANTY STATUS:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: textDark)),
+                            pw.SizedBox(height: 2),
+                            pw.Text('Pre-owned device checked and sold without warranty.', style: pw.TextStyle(fontSize: 7.2, color: textDark)),
+                          ],
+                        ),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                        decoration: pw.BoxDecoration(
+                          color: PdfColor.fromHex('#FEE2E2'),
+                          borderRadius: pw.BorderRadius.circular(4),
+                          border: pw.Border.all(color: PdfColors.red300, width: 0.6),
+                        ),
+                        child: pw.Text(
+                          'NO WARRANTY',
+                          style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.red700),
+                        ),
                       ),
                     ],
                   ),

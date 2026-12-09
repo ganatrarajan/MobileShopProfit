@@ -1,4 +1,5 @@
 import '../../../core/storage/auth_storage.dart';
+import '../../../core/utils/app_feedback.dart';
 import '../../../core/widgets/app_shimmer.dart';
 import '../../../core/utils/date_helper.dart';
 import '../../settings/presentation/widgets/security_pin_dialogs.dart';
@@ -993,6 +994,13 @@ class _SaleDetailsScreenState extends State<SaleDetailsScreen> {
                                       '+ ₹ ${p.amount.toStringAsFixed(2)}',
                                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade800),
                                     ),
+                                    IconButton(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      constraints: const BoxConstraints(),
+                                      icon: const Icon(Icons.edit_note_rounded, size: 20, color: AppColors.primary),
+                                      tooltip: 'Edit Payment Note',
+                                      onPressed: () => _editPaymentNote(p),
+                                    ),
                                   ],
                                 ),
                               );
@@ -1003,6 +1011,46 @@ class _SaleDetailsScreenState extends State<SaleDetailsScreen> {
               ),
             ),
     );
+  }
+
+  Future<void> _editPaymentNote(SalePayment payment) async {
+    final controller = TextEditingController(text: payment.notes ?? '');
+    final saved = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Payment Note', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: controller,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'e.g., UPI ref, GPay/PhonePe note...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved == null) return;
+
+    final res = await _saleRepository.updatePaymentNote(
+      saleId: _sale.id,
+      paymentId: payment.id,
+      notes: saved,
+    );
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() => _sale = res.data!);
+      AppFeedback.showSuccess(context, title: 'Updated', message: 'Payment note updated.');
+    } else {
+      AppFeedback.showError(context, title: 'Error', error: res.message);
+    }
   }
 
   Widget _buildRow(String label, String value, {Color? color, bool isBold = false, double fontSize = 14}) {

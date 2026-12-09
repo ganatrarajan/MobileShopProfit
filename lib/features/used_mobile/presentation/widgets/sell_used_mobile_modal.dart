@@ -47,6 +47,7 @@ class _SellUsedMobileModalState extends State<SellUsedMobileModal> {
   final _customWarrantyController = TextEditingController();
   final _amountPaidController = TextEditingController();
   final _notesController = TextEditingController();
+  final _paymentNotesController = TextEditingController();
 
   final UsedMobileRepository _repo = UsedMobileRepository();
 
@@ -96,6 +97,7 @@ class _SellUsedMobileModalState extends State<SellUsedMobileModal> {
     _customWarrantyController.dispose();
     _amountPaidController.dispose();
     _notesController.dispose();
+    _paymentNotesController.dispose();
     super.dispose();
   }
 
@@ -223,6 +225,8 @@ class _SellUsedMobileModalState extends State<SellUsedMobileModal> {
           : null,
       if (_notesController.text.trim().isNotEmpty)
         'sale_notes': _notesController.text.trim(),
+      if (_paymentNotesController.text.trim().isNotEmpty)
+        'payment_notes': _paymentNotesController.text.trim(),
 
       // Optional Sale GST
       'tax_rate': _gstEnabled ? currentGst.rate : 0.0,
@@ -897,6 +901,15 @@ class _SellUsedMobileModalState extends State<SellUsedMobileModal> {
                 ),
 
                 const SizedBox(height: 16),
+
+                CustomTextField(
+                  controller: _paymentNotesController,
+                  label: 'Payment Note (Optional)',
+                  hint: 'e.g., UPI ref, GPay/PhonePe note, bank details',
+                  prefixIcon: Icons.note_alt_outlined,
+                ),
+
+                const SizedBox(height: 12),
 
                 CustomTextField(
                   controller: _notesController,

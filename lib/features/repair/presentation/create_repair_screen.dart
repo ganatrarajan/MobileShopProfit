@@ -88,6 +88,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
   final _advancePaymentController = TextEditingController();
   final _customerNotesController = TextEditingController();
   final _internalNotesController = TextEditingController();
+  final _paymentNotesController = TextEditingController();
 
   final ImagePicker _picker = ImagePicker();
   File? _frontPhotoFile;
@@ -171,6 +172,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
     _estimatedCostController.dispose();
     _technicianEarningController.dispose();
     _advancePaymentController.dispose();
+    _paymentNotesController.dispose();
     _customerNotesController.dispose();
     _internalNotesController.dispose();
     super.dispose();
@@ -1032,6 +1034,7 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
         estimatedCost: estimatedCost,
         paymentAmount: advancePayment,
         paymentMethod: _paymentMethod,
+        paymentNotes: _paymentNotesController.text.trim(),
         customerNotes: _customerNotesController.text.trim(),
         internalNotes: _internalNotesController.text.trim(),
       );
@@ -2016,6 +2019,13 @@ class _CreateRepairScreenState extends State<CreateRepairScreen> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      label: 'Payment Note (Optional)',
+                      hint: 'e.g., UPI ref, GPay/PhonePe note, advance note',
+                      controller: _paymentNotesController,
+                      prefixIcon: Icons.note_alt_outlined,
                     ),
                   ],
                 ),

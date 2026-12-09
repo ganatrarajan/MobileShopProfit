@@ -250,6 +250,28 @@ class RepairRepository {
     return ApiResponse<Repair>(success: false, message: response.message);
   }
 
+  /// Update note on an existing repair payment
+  Future<ApiResponse<Repair>> updatePaymentNote({
+    required int repairId,
+    required int paymentId,
+    String? notes,
+  }) async {
+    final response = await _apiClient.put(
+      '${ApiEndpoints.repairs}/$repairId/payments/$paymentId',
+      body: {'notes': notes?.trim() ?? ''},
+    );
+
+    if (response.success && response.data != null) {
+      final dynamic rawData = response.data;
+      final Map<String, dynamic> repairMap = (rawData is Map && rawData.containsKey('data') && rawData['data'] is Map)
+          ? Map<String, dynamic>.from(rawData['data'])
+          : Map<String, dynamic>.from(rawData);
+      return ApiResponse<Repair>(success: true, message: response.message, data: Repair.fromJson(repairMap));
+    }
+
+    return ApiResponse<Repair>(success: false, message: response.message);
+  }
+
   /// Add a part used in repair
   Future<ApiResponse<Repair>> addPart({
     required int repairId,
