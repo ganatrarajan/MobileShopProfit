@@ -17,6 +17,7 @@ class StoreRepairPaymentRequest extends FormRequest
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'string', 'in:cash,upi,card,bank_transfer,other'],
             'payment_date' => ['nullable', 'date'],
+            'payment_due_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }

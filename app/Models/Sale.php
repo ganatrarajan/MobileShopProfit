@@ -33,12 +33,14 @@ class Sale extends Model
         'amount_paid',
         'amount_due',
         'payment_status',
+        'payment_due_date',
         'notes',
         'created_by',
     ];
 
     protected $casts = [
         'sale_date' => 'datetime',
+        'payment_due_date' => 'date',
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
@@ -109,11 +111,15 @@ class Sale extends Model
             $status = 'partially_paid';
         }
 
-        $this->update([
+        $updateData = [
             'amount_paid' => $paid,
             'amount_due' => $due,
             'payment_status' => $status,
-        ]);
+        ];
+        if ($due <= 0) {
+            $updateData['payment_due_date'] = null;
+        }
+        $this->update($updateData);
     }
 
     /**

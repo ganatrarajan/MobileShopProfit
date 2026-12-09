@@ -575,6 +575,7 @@ class DashboardController extends Controller
                     'in_stock_investment' => round($usedMobileInStockInvestment, 2),
                 ],
                 'attention' => $attention,
+                'payment_reminders' => $this->getPaymentDueReminders($shopId),
                 'recent_activity' => $recentActivities,
             ],
         ]);
@@ -655,9 +656,93 @@ class DashboardController extends Controller
             ];
         }
 
+        $data['payment_reminders'] = $this->getPaymentDueReminders(
+            $shopId,
+            $user->role === 'owner' || $user->hasPermission('sales'),
+            $user->role === 'owner' || $user->hasPermission('repairs')
+        );
+
         return response()->json([
             'success' => true,
             'data' => $data,
         ]);
+    }
+
+    /**
+     * Get overdue, due today, and due tomorrow (1-day prior) remaining payment reminders
+     * across Sales and Repairs.
+     */
+    private function getPaymentDueReminders(int $shopId, bool $includeSales = true, bool $includeRepairs = true): array
+    {
+        $today = Carbon::today();
+        $tomorrow = Carbon::tomorrow();
+        $reminders = [];
+
+        if ($includeSales) {
+            $sales = Sale::forShop($shopId)
+                ->where('amount_due', '>', 0)
+                ->whereNotNull('payment_due_date')
+                ->whereDate('payment_due_date', '<=', $tomorrow->toDateString())
+                ->with('customer:id,name,mobile')
+                ->get();
+
+            foreach ($sales as $sale) {
+                $dueDate = Carbon::parse($sale->payment_due_date)->startOfDay();
+                $daysDiff = (int) $today->diffInDays($dueDate, false);
+                $urgency = $daysDiff < 0 ? 'overdue' : ($daysDiff === 0 ? 'today' : 'tomorrow');
+                $reminders[] = [
+                    'type' => 'sale',
+                    'id' => $sale->id,
+                    'reference_number' => $sale->invoice_number,
+                    'customer_name' => $sale->customer?->name ?? $sale->customer_name ?? 'Customer',
+                    'customer_phone' => $sale->customer?->mobile ?? $sale->customer_mobile,
+                    'device_name' => null,
+                    'total_amount' => round((float) $sale->grand_total, 2),
+                    'amount_paid' => round((float) $sale->amount_paid, 2),
+                    'amount_due' => round((float) $sale->amount_due, 2),
+                    'payment_due_date' => $dueDate->toDateString(),
+                    'urgency' => $urgency,
+                    'days_diff' => $daysDiff,
+                ];
+            }
+        }
+
+        if ($includeRepairs) {
+            $repairs = Repair::forShop($shopId)
+                ->where('amount_due', '>', 0)
+                ->whereNotNull('payment_due_date')
+                ->where('repair_status', '!=', 'cancelled')
+                ->whereDate('payment_due_date', '<=', $tomorrow->toDateString())
+                ->with(['customer:id,name,mobile', 'device:id,brand,model'])
+                ->get();
+
+            foreach ($repairs as $repair) {
+                $dueDate = Carbon::parse($repair->payment_due_date)->startOfDay();
+                $daysDiff = (int) $today->diffInDays($dueDate, false);
+                $urgency = $daysDiff < 0 ? 'overdue' : ($daysDiff === 0 ? 'today' : 'tomorrow');
+                $deviceName = $repair->device ? trim(($repair->device->brand ?? '') . ' ' . ($repair->device->model ?? '')) : null;
+                $reminders[] = [
+                    'type' => 'repair',
+                    'id' => $repair->id,
+                    'reference_number' => $repair->job_number,
+                    'customer_name' => $repair->customer?->name ?? 'Customer',
+                    'customer_phone' => $repair->customer?->mobile,
+                    'device_name' => $deviceName ?: null,
+                    'total_amount' => round((float) $repair->effective_cost, 2),
+                    'amount_paid' => round((float) $repair->amount_paid, 2),
+                    'amount_due' => round((float) $repair->amount_due, 2),
+                    'payment_due_date' => $dueDate->toDateString(),
+                    'urgency' => $urgency,
+                    'days_diff' => $daysDiff,
+                ];
+            }
+        }
+
+        usort($reminders, function ($a, $b) {
+            $cmp = strcmp($a['payment_due_date'], $b['payment_due_date']);
+            return $cmp !== 0 ? $cmp : ($b['amount_due'] <=> $a['amount_due']);
+        });
+
+        return $reminders;
     }
 }

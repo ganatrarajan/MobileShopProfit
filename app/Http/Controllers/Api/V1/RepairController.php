@@ -240,6 +240,7 @@ class RepairController extends Controller
                     'labour_cost' => (float) ($validated['labour_cost'] ?? 0),
                     'amount_paid' => 0,
                     'amount_due' => $costToUse,
+                    'payment_due_date' => $validated['payment_due_date'] ?? null,
                     'repair_status' => 'received',
                     'customer_notes' => $validated['customer_notes'] ?? null,
                     'internal_notes' => $validated['internal_notes'] ?? null,
@@ -611,5 +612,39 @@ class RepairController extends Controller
     private function processDevicePhoto(Request $request, ?string $devicePhoto): ?string
     {
         return $this->processPhoto($request, $devicePhoto, 'device_photo', 'repair');
+    }
+
+    /**
+     * Update or reschedule the remaining payment due date for a repair.
+     */
+    public function updatePaymentDueDate(Request $request, mixed $repair): JsonResponse
+    {
+        $user = $request->user();
+        $id = $this->resolveRepairId($repair);
+        $repairRecord = Repair::forShop($user->shop_id)->find($id);
+
+        if (!$repairRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Repair job card not found or unauthorized.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'payment_due_date' => ['nullable', 'date'],
+        ]);
+
+        $repairRecord->payment_due_date = $repairRecord->amount_due > 0
+            ? ($validated['payment_due_date'] ?: null)
+            : null;
+        $repairRecord->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $repairRecord->payment_due_date
+                ? 'Payment due date updated successfully.'
+                : 'Payment due date cleared.',
+            'data' => new RepairResource($repairRecord->fresh(['customer', 'device', 'technician', 'parts', 'payments.creator', 'creator', 'warranty'])),
+        ]);
     }
 }

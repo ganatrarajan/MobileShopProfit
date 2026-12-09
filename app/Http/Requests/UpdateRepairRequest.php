@@ -33,6 +33,7 @@ class UpdateRepairRequest extends FormRequest
             'estimated_cost' => ['nullable', 'numeric', 'min:0'],
             'final_cost' => ['nullable', 'numeric', 'min:0'],
             'labour_cost' => ['nullable', 'numeric', 'min:0'],
+            'payment_due_date' => ['nullable', 'date'],
             'customer_notes' => ['nullable', 'string', 'max:2000'],
             'internal_notes' => ['nullable', 'string', 'max:2000'],
         ];

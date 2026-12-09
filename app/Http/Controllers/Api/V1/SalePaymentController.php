@@ -82,6 +82,11 @@ class SalePaymentController extends Controller
                 ]);
 
                 $sale->recalculatePaymentStatus();
+
+                if ($sale->fresh()->amount_due > 0 && array_key_exists('payment_due_date', $validated)) {
+                    $sale->payment_due_date = $validated['payment_due_date'] ?: null;
+                    $sale->save();
+                }
             });
 
             $freshSale = $sale->fresh(['customer', 'device', 'items', 'payments.creator', 'creator']);

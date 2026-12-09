@@ -294,6 +294,7 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('sales', SaleController::class);
         Route::post('/sales/{sale}/payments', [SalePaymentController::class, 'store']);
         Route::put('/sales/{sale}/payments/{payment}', [SalePaymentController::class, 'updateNote']);
+        Route::put('/sales/{sale}/payment-due-date', [SaleController::class, 'updatePaymentDueDate']);
 
         // Repairs Module
         Route::apiResource('repairs', RepairController::class);
@@ -304,6 +305,7 @@ Route::prefix('v1')->group(function () {
         Route::match(['post', 'delete'], '/repair-parts/{part}', [RepairPartController::class, 'destroy']);
         Route::post('/repairs/{repair}/payments', [RepairPaymentController::class, 'store']);
         Route::put('/repairs/{repair}/payments/{payment}', [RepairPaymentController::class, 'updateNote']);
+        Route::put('/repairs/{repair}/payment-due-date', [RepairController::class, 'updatePaymentDueDate']);
 
         // Warranties Module
         Route::apiResource('warranties', WarrantyController::class);

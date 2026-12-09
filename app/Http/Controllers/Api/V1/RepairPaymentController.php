@@ -65,6 +65,11 @@ class RepairPaymentController extends Controller
 
         $repair->recalculatePaymentStatus();
 
+        if ($repair->fresh()->amount_due > 0 && array_key_exists('payment_due_date', $validated)) {
+            $repair->payment_due_date = $validated['payment_due_date'] ?: null;
+            $repair->save();
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Payment recorded successfully.',

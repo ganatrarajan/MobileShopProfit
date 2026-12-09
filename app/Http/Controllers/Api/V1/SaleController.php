@@ -360,6 +360,7 @@ class SaleController extends Controller
                     'amount_paid' => 0,
                     'amount_due' => $grandTotal,
                     'payment_status' => 'due',
+                    'payment_due_date' => $validated['payment_due_date'] ?? null,
                     'notes' => $validated['notes'] ?? null,
                     'created_by' => $user->id,
                 ]);
@@ -592,6 +593,7 @@ class SaleController extends Controller
             'items.*.igst_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'payment_due_date' => ['nullable', 'date'],
         ]);
 
         try {
@@ -839,12 +841,18 @@ class SaleController extends Controller
                         'amount_paid' => $targetPaid,
                         'amount_due' => $amountDue,
                         'payment_status' => $paymentStatus,
+                        'payment_due_date' => $amountDue > 0
+                            ? (array_key_exists('payment_due_date', $validated) ? ($validated['payment_due_date'] ?: null) : $saleRecord->payment_due_date)
+                            : null,
                     ]);
                 } else {
                     // Update only non-customer header details
                     $headerUpdates = [];
                     if (isset($validated['sale_date'])) $headerUpdates['sale_date'] = $validated['sale_date'];
                     if (array_key_exists('notes', $validated)) $headerUpdates['notes'] = $validated['notes'];
+                    if (array_key_exists('payment_due_date', $validated)) {
+                        $headerUpdates['payment_due_date'] = $saleRecord->amount_due > 0 ? ($validated['payment_due_date'] ?: null) : null;
+                    }
                     if (!empty($headerUpdates)) {
                         $saleRecord->update($headerUpdates);
                     }
@@ -962,6 +970,40 @@ class SaleController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Sale invoice deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Update or reschedule the remaining payment due date for a sale.
+     */
+    public function updatePaymentDueDate(Request $request, mixed $sale): JsonResponse
+    {
+        $user = $request->user();
+        $id = $this->resolveSaleId($sale);
+        $saleRecord = Sale::forShop($user->shop_id)->find($id);
+
+        if (!$saleRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sale invoice not found or unauthorized.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'payment_due_date' => ['nullable', 'date'],
+        ]);
+
+        $saleRecord->payment_due_date = $saleRecord->amount_due > 0
+            ? ($validated['payment_due_date'] ?: null)
+            : null;
+        $saleRecord->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $saleRecord->payment_due_date
+                ? 'Payment due date updated successfully.'
+                : 'Payment due date cleared.',
+            'data' => new SaleResource($saleRecord->fresh(['customer', 'device', 'items', 'payments.creator', 'creator', 'warranty'])),
         ]);
     }
 }

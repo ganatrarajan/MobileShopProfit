@@ -41,6 +41,7 @@ class Repair extends Model
         'labour_cost',
         'amount_paid',
         'amount_due',
+        'payment_due_date',
         'repair_status',
         'customer_notes',
         'internal_notes',
@@ -50,6 +51,7 @@ class Repair extends Model
     protected $casts = [
         'date_received' => 'date',
         'expected_delivery_date' => 'date',
+        'payment_due_date' => 'date',
         'delivered_date' => 'datetime',
         'device_condition' => 'array',
         'accessories_received' => 'array',
@@ -243,11 +245,15 @@ class Repair extends Model
         $directTechPaid = (float) $this->technicianPayments()->sum('amount');
         $techPaid = max((float) $this->technician_paid_amount, $directTechPaid);
 
-        $this->update([
+        $updateData = [
             'amount_paid' => $totalPaid,
             'amount_due' => $due,
             'technician_paid_amount' => $techPaid,
-        ]);
+        ];
+        if ($due <= 0) {
+            $updateData['payment_due_date'] = null;
+        }
+        $this->update($updateData);
     }
 
     protected static function booted(): void
