@@ -290,6 +290,7 @@ class UsedMobileController extends Controller
 
             'purchase_date' => 'required|date',
             'purchase_price' => 'required|numeric|min:0',
+            'expected_selling_price' => 'nullable|numeric|min:0',
             'payment_mode' => 'nullable|string|max:30',
             'purchase_payment_note' => 'nullable|string|max:500',
             'purchase_notes' => 'nullable|string|max:1000',
@@ -388,6 +389,7 @@ class UsedMobileController extends Controller
 
             'purchase_date' => $validated['purchase_date'],
             'purchase_price' => $purchasePrice,
+            'expected_selling_price' => $validated['expected_selling_price'] ?? null,
             'payment_mode' => $validated['payment_mode'] ?? 'cash',
             'purchase_payment_note' => $validated['purchase_payment_note'] ?? null,
             'purchase_notes' => $validated['purchase_notes'] ?? null,
@@ -472,6 +474,7 @@ class UsedMobileController extends Controller
 
             'purchase_date' => 'sometimes|required|date',
             'purchase_price' => 'sometimes|required|numeric|min:0',
+            'expected_selling_price' => 'nullable|numeric|min:0',
             'payment_mode' => 'nullable|string|max:30',
             'purchase_payment_note' => 'nullable|string|max:500',
             'purchase_notes' => 'nullable|string|max:1000',
@@ -889,17 +892,115 @@ class UsedMobileController extends Controller
     }
 
     /**
-     * Delete (soft-delete) an entry.
+     * Delete only the sale part of a sold used mobile and return it to stock (Security PIN required).
+     */
+    public function deleteSale(Request $request, $id): JsonResponse
+    {
+        $user = $request->user();
+
+        $pinUser = $user->role === 'staff' ? ($user->shop?->user ?? $user) : $user;
+        if (empty($pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No security PIN has been set yet. Please set up your 4-digit Security PIN first.',
+                'requires_pin_setup' => true,
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'security_pin' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['security_pin'], $pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Security PIN. Please try again.',
+            ], 422);
+        }
+
+        $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
+
+        if ($usedMobile->status !== 'sold') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This device is not marked as sold.',
+            ], 422);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($usedMobile) {
+            $usedMobile->payments()->delete();
+            $usedMobile->update([
+                'status' => 'in_stock',
+                'sale_invoice_number' => null,
+                'sale_date' => null,
+                'buyer_name' => null,
+                'buyer_phone' => null,
+                'buyer_address' => null,
+                'selling_price' => null,
+                'amount_paid' => 0,
+                'amount_due' => 0,
+                'payment_status' => 'paid',
+                'sale_payment_mode' => null,
+                'warranty_days' => 0,
+                'warranty_expiry_date' => null,
+                'warranty_terms' => null,
+                'sale_notes' => null,
+                'profit' => null,
+                'sold_by' => null,
+                'tax_rate' => 0,
+                'tax_type' => 'exclusive',
+                'tax_amount' => 0,
+                'cgst_amount' => 0,
+                'sgst_amount' => 0,
+                'igst_amount' => 0,
+                'is_inter_state' => false,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sale entry deleted and device returned to In Stock.',
+            'data' => $usedMobile->fresh()->load(['creator', 'seller', 'shop', 'payments.creator']),
+        ]);
+    }
+
+    /**
+     * Delete (soft-delete) an entry and remove its payment records so profit & cash totals stay accurate.
      */
     public function destroy(Request $request, $id): JsonResponse
     {
         $user = $request->user();
+
+        $pinUser = $user->role === 'staff' ? ($user->shop?->user ?? $user) : $user;
+        if (empty($pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No security PIN has been set yet. Please set up your 4-digit Security PIN first.',
+                'requires_pin_setup' => true,
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'security_pin' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['security_pin'], $pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Security PIN. Please try again.',
+            ], 422);
+        }
+
         $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
-        $usedMobile->delete();
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($usedMobile) {
+            $usedMobile->payments()->delete();
+            $usedMobile->delete();
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Used mobile record removed successfully.',
+            'message' => 'Used mobile record and its financial entries removed successfully.',
         ]);
     }
 }

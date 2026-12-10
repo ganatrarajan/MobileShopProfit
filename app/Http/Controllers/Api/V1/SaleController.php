@@ -593,6 +593,8 @@ class SaleController extends Controller
             'items.*.igst_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'payment_method' => ['nullable', 'string', 'in:cash,upi,card,bank_transfer,other'],
+            'payment_notes' => ['nullable', 'string', 'max:500'],
             'payment_due_date' => ['nullable', 'date'],
         ]);
 
@@ -778,7 +780,11 @@ class SaleController extends Controller
                             ? (float) $grandTotal
                             : min((float) $saleRecord->amount_paid, (float) $grandTotal));
 
-                    // Sync / adjust payment records if paid amount changed or exceeded grand total
+                    // Sync / adjust payment records if paid amount, method, or notes changed
+                    $paymentMethod = $validated['payment_method'] ?? null;
+                    $hasPaymentNotes = array_key_exists('payment_notes', $validated);
+                    $paymentNotes = $hasPaymentNotes ? (trim((string) ($validated['payment_notes'] ?? '')) ?: null) : null;
+
                     if (abs($targetPaid - (float) $saleRecord->amount_paid) > 0.001) {
                         $existingPayments = $saleRecord->payments()->get();
                         if ($existingPayments->count() === 1) {
@@ -786,7 +792,10 @@ class SaleController extends Controller
                             if ($targetPaid <= 0) {
                                 $firstPayment->delete();
                             } else {
-                                $firstPayment->update(['amount' => $targetPaid]);
+                                $pmtUpdate = ['amount' => $targetPaid];
+                                if ($paymentMethod) $pmtUpdate['payment_method'] = $paymentMethod;
+                                if ($hasPaymentNotes) $pmtUpdate['notes'] = $paymentNotes;
+                                $firstPayment->update($pmtUpdate);
                             }
                         } elseif ($existingPayments->count() > 1) {
                             if ($targetPaid <= 0) {
@@ -806,7 +815,8 @@ class SaleController extends Controller
                                     $saleRecord->payments()->create([
                                         'shop_id' => $user->shop_id,
                                         'amount' => $remaining,
-                                        'payment_method' => 'cash',
+                                        'payment_method' => $paymentMethod ?? 'cash',
+                                        'notes' => $paymentNotes,
                                         'created_by' => $user->id,
                                     ]);
                                 }
@@ -815,9 +825,20 @@ class SaleController extends Controller
                             $saleRecord->payments()->create([
                                 'shop_id' => $user->shop_id,
                                 'amount' => $targetPaid,
-                                'payment_method' => 'cash',
+                                'payment_method' => $paymentMethod ?? 'cash',
+                                'notes' => $paymentNotes,
                                 'created_by' => $user->id,
                             ]);
+                        }
+                    } elseif ($targetPaid > 0 && ($paymentMethod !== null || $hasPaymentNotes)) {
+                        $latestPayment = $saleRecord->payments()->latest('id')->first();
+                        if ($latestPayment) {
+                            $pmtUpdate = [];
+                            if ($paymentMethod !== null) $pmtUpdate['payment_method'] = $paymentMethod;
+                            if ($hasPaymentNotes) $pmtUpdate['notes'] = $paymentNotes;
+                            if (!empty($pmtUpdate)) {
+                                $latestPayment->update($pmtUpdate);
+                            }
                         }
                     }
 

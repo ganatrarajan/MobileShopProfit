@@ -337,6 +337,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/used-mobiles/stats', [UsedMobileController::class, 'stats']);
         Route::post('/used-mobiles/{id}/repair-expense', [UsedMobileController::class, 'addRepairExpense']);
         Route::post('/used-mobiles/{id}/sell', [UsedMobileController::class, 'sell']);
+        Route::delete('/used-mobiles/{id}/sale', [UsedMobileController::class, 'deleteSale']);
         Route::post('/used-mobiles/{id}/warranty', [UsedMobileController::class, 'addWarranty']);
         Route::post('/used-mobiles/{id}/payments', [UsedMobileController::class, 'addPayment']);
         Route::put('/used-mobiles/{id}/payments/{paymentId}', [UsedMobileController::class, 'updatePaymentNote']);
