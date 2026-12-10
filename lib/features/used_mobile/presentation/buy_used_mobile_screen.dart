@@ -72,6 +72,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
 
   // Financials
   late final TextEditingController _purchasePriceController;
+  late final TextEditingController _expectedSellingPriceController;
   String _paymentMode = 'Cash';
   late final TextEditingController _purchasePaymentNoteController;
   DateTime _purchaseDate = DateTime.now();
@@ -250,6 +251,11 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
     _purchasePriceController = TextEditingController(
       text: m != null ? m.purchasePrice.toStringAsFixed(0) : '',
     );
+    _expectedSellingPriceController = TextEditingController(
+      text: (m?.expectedSellingPrice != null && m!.expectedSellingPrice! > 0)
+          ? m.expectedSellingPrice!.toStringAsFixed(0)
+          : '',
+    );
     _paymentMode = m?.paymentMode ?? 'Cash';
     _purchasePaymentNoteController = TextEditingController(text: m?.purchasePaymentNote ?? '');
     _purchaseDate = m?.purchaseDate ?? DateTime.now();
@@ -286,6 +292,7 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
     _conditionNotesController.dispose();
     _otherAccessoriesController.dispose();
     _purchasePriceController.dispose();
+    _expectedSellingPriceController.dispose();
     _purchasePaymentNoteController.dispose();
     _purchaseNotesController.dispose();
     super.dispose();
@@ -694,6 +701,9 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
       'accessories_included': finalAccessories.toList(),
 
       'purchase_price': purchasePrice,
+      'expected_selling_price': _expectedSellingPriceController.text.trim().isNotEmpty
+          ? double.tryParse(_expectedSellingPriceController.text.trim())
+          : null,
       'payment_mode': _paymentMode,
       'purchase_payment_note': _purchasePaymentNoteController.text.trim().isNotEmpty
           ? _purchasePaymentNoteController.text.trim()
@@ -1322,6 +1332,14 @@ class _BuyUsedMobileScreenState extends State<BuyUsedMobileScreen> {
                         if (n == null || n <= 0) return 'Enter valid amount';
                         return null;
                       },
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      controller: _expectedSellingPriceController,
+                      label: 'Expected Selling Price (₹) (Optional)',
+                      hint: 'Target price when selling (auto-fills on Sell)',
+                      prefixIcon: Icons.sell_outlined,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     ),
                     const SizedBox(height: 12),
 

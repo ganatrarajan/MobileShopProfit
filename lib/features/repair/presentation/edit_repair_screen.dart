@@ -7,9 +7,11 @@ import '../../technician/models/technician.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/widgets/app_searchable_bottom_sheet.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../data/repair_repository.dart';
 import '../models/repair.dart';
 
@@ -54,11 +56,15 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
   late TextEditingController _finalCostController;
   late TextEditingController _technicianEarningController;
   late TextEditingController _labourCostController;
+  late TextEditingController _paymentAmountController;
+  late TextEditingController _paymentNotesController;
   late TextEditingController _customerNotesController;
   late TextEditingController _internalNotesController;
 
   DateTime? _expectedDeliveryDate;
   TimeOfDay? _expectedDeliveryTime;
+  String _paymentMethod = 'cash';
+  String? _paymentDueDate;
   bool _obscurePin = true;
   bool _isPatternMode = false;
   List<int> _patternPoints = [];
@@ -117,6 +123,10 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
     _finalCostController = TextEditingController(text: r.finalCost > 0 ? r.finalCost.toStringAsFixed(2) : '');
     _technicianEarningController = TextEditingController(text: r.technicianEarning > 0 ? r.technicianEarning.toStringAsFixed(2) : '');
     _labourCostController = TextEditingController(text: r.labourCost > 0 ? r.labourCost.toStringAsFixed(2) : '');
+    _paymentAmountController = TextEditingController(text: r.amountPaid > 0 ? r.amountPaid.toStringAsFixed(2) : '');
+    _paymentMethod = r.payments.isNotEmpty ? r.payments.last.paymentMethod : 'cash';
+    _paymentNotesController = TextEditingController(text: r.payments.isNotEmpty ? (r.payments.last.notes ?? '') : '');
+    _paymentDueDate = r.paymentDueDate;
     _customerNotesController = TextEditingController(text: r.customerNotes);
     _internalNotesController = TextEditingController(text: r.internalNotes);
 
@@ -186,6 +196,12 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
           _finalCostController.text = r.finalCost > 0 ? r.finalCost.toStringAsFixed(2) : '';
           _technicianEarningController.text = r.technicianEarning > 0 ? r.technicianEarning.toStringAsFixed(2) : '';
           _labourCostController.text = r.labourCost > 0 ? r.labourCost.toStringAsFixed(2) : '';
+          _paymentAmountController.text = r.amountPaid > 0 ? r.amountPaid.toStringAsFixed(2) : '';
+          if (r.payments.isNotEmpty) {
+            _paymentMethod = r.payments.last.paymentMethod;
+            _paymentNotesController.text = r.payments.last.notes ?? '';
+          }
+          _paymentDueDate = r.paymentDueDate;
           _customerNotesController.text = r.customerNotes ?? '';
           _internalNotesController.text = r.internalNotes ?? '';
         });
@@ -228,6 +244,8 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
     _finalCostController.dispose();
     _technicianEarningController.dispose();
     _labourCostController.dispose();
+    _paymentAmountController.dispose();
+    _paymentNotesController.dispose();
     _customerNotesController.dispose();
     _internalNotesController.dispose();
     _scrollController.dispose();
@@ -613,6 +631,10 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
         estimatedCost: estimatedCost,
         finalCost: finalCost,
         labourCost: labourCost,
+        paymentAmount: double.tryParse(_paymentAmountController.text.trim()) ?? 0.0,
+        paymentMethod: _paymentMethod,
+        paymentNotes: _paymentNotesController.text.trim(),
+        paymentDueDate: _paymentDueDate ?? '',
         customerNotes: _customerNotesController.text.trim(),
         internalNotes: _internalNotesController.text.trim(),
       );
@@ -1385,6 +1407,101 @@ class _EditRepairScreenState extends State<EditRepairScreen> {
                         ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Payment / Advance Details Card (matching Create Repair)
+              CustomCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.payments_rounded, color: AppColors.primary, size: 20),
+                        SizedBox(width: 8),
+                        Text('Payment & Advance Details', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      label: 'Paid / Advance Amount (₹)',
+                      hint: '0.00',
+                      controller: _paymentAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      prefixIcon: Icons.currency_rupee_rounded,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Payment Method',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () async {
+                        final methodMap = {
+                          'Cash': 'cash',
+                          'UPI / PhonePe / GPay': 'upi',
+                          'Credit / Debit Card': 'card',
+                          'Bank Transfer': 'bank_transfer',
+                          'Other': 'other',
+                        };
+                        final currentLabel = methodMap.entries
+                            .firstWhere((e) => e.value == _paymentMethod, orElse: () => const MapEntry('Cash', 'cash'))
+                            .key;
+                        final selected = await AppSearchableBottomSheet.show(
+                          context,
+                          title: 'Select Payment Method',
+                          options: ['Cash', 'UPI / PhonePe / GPay', 'Credit / Debit Card', 'Bank Transfer', 'Other'],
+                          selectedValues: [currentLabel],
+                          searchHint: 'Search payment method...',
+                        );
+                        if (selected != null && selected is String && methodMap.containsKey(selected)) {
+                          setState(() => _paymentMethod = methodMap[selected]!);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          prefixIcon: const Icon(Icons.payments_rounded, color: AppColors.primary, size: 20),
+                          suffixIcon: const Icon(Icons.arrow_drop_down_rounded, size: 28, color: AppColors.primary),
+                        ),
+                        child: Text(
+                          _paymentMethod == 'upi'
+                              ? 'UPI / PhonePe / GPay'
+                              : _paymentMethod == 'card'
+                                  ? 'Credit / Debit Card'
+                                  : _paymentMethod == 'bank_transfer'
+                                      ? 'Bank Transfer'
+                                      : _paymentMethod == 'other'
+                                          ? 'Other'
+                                          : 'Cash',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      label: 'Payment Note (Optional)',
+                      hint: 'e.g., UPI ref, GPay/PhonePe note, advance note',
+                      controller: _paymentNotesController,
+                      prefixIcon: Icons.note_alt_outlined,
+                    ),
+                    if (((double.tryParse(_finalCostController.text.trim()) ?? 0.0) > 0
+                            ? (double.tryParse(_finalCostController.text.trim()) ?? 0.0)
+                            : (double.tryParse(_estimatedCostController.text.trim()) ?? 0.0)) >
+                        (double.tryParse(_paymentAmountController.text.trim()) ?? 0.0)) ...[
+                      const SizedBox(height: 12),
+                      PaymentDueDatePickerField(
+                        selectedDate: _paymentDueDate,
+                        onChanged: (val) => setState(() => _paymentDueDate = val),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -76,9 +76,11 @@ class _SellUsedMobileModalState extends State<SellUsedMobileModal> {
     AuthStorage().isOwner().then((val) {
       if (mounted && _isOwner != val) setState(() => _isOwner = val);
     });
-    // If selling price was already estimated or mobile is sold
+    // If selling price was already set or expected selling price was saved at purchase time
     if (widget.mobile.sellingPrice != null && widget.mobile.sellingPrice! > 0) {
       _sellingPriceController.text = widget.mobile.sellingPrice!.toStringAsFixed(0);
+    } else if (widget.mobile.expectedSellingPrice != null && widget.mobile.expectedSellingPrice! > 0) {
+      _sellingPriceController.text = widget.mobile.expectedSellingPrice!.toStringAsFixed(0);
     }
     if (widget.mobile.hasSaleTax) {
       _gstEnabled = true;

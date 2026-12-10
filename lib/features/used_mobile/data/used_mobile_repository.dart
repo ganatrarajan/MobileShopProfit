@@ -226,10 +226,26 @@ class UsedMobileRepository {
     );
   }
 
-  /// Delete an entry
-  Future<ApiResponse<dynamic>> deleteUsedMobile(int id) async {
+  /// Delete only the sale entry of a sold used mobile and return it to stock (Security PIN required)
+  Future<ApiResponse<UsedMobile>> deleteUsedMobileSale(
+    int id, {
+    required String securityPin,
+  }) async {
+    return await _client.delete<UsedMobile>(
+      '${ApiEndpoints.usedMobiles}/$id/sale',
+      body: {'security_pin': securityPin},
+      fromJson: (res) =>
+          UsedMobile.fromJson(Map<String, dynamic>.from(res as Map)),
+    );
+  }
+
+  /// Delete an entry (Security PIN required)
+  Future<ApiResponse<dynamic>> deleteUsedMobile(int id, {String? securityPin}) async {
     return await _client.delete<dynamic>(
       '${ApiEndpoints.usedMobiles}/$id',
+      body: {
+        if (securityPin != null && securityPin.isNotEmpty) 'security_pin': securityPin,
+      },
     );
   }
 }

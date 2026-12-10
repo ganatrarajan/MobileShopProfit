@@ -125,6 +125,8 @@ class SaleRepository {
     String? notes,
     required List<SaleItem> items,
     double? paidAmount,
+    String? paymentMethod,
+    String? paymentNotes,
     String? paymentDueDate,
   }) async {
     final body = {
@@ -141,6 +143,8 @@ class SaleRepository {
       'igst_amount': igstAmount,
       if (notes != null) 'notes': notes,
       if (paidAmount != null) 'paid_amount': paidAmount,
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (paymentNotes != null) 'payment_notes': paymentNotes,
       if (paymentDueDate != null) 'payment_due_date': paymentDueDate.isNotEmpty ? paymentDueDate : null,
       'items': items.map((i) => i.toJson()).toList(),
     };

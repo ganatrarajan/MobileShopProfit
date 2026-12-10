@@ -51,49 +51,150 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
   }
 
   Future<void> _deleteMobile() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Used Mobile Entry?', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-          'Are you sure you want to delete ${_mobile.deviceDisplayName} (#${_mobile.purchaseRefNumber})? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
+    if (_mobile.isSold) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurface : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Delete Options',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_mobile.deviceDisplayName} is marked SOLD. Choose what you want to remove:',
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                  ListTile(
+                    onTap: () => Navigator.pop(ctx, 'sale_only'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.orange.shade200),
+                    ),
+                    tileColor: Colors.orange.shade50,
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.orange.shade100,
+                      child: Icon(Icons.undo_rounded, color: Colors.orange.shade800),
+                    ),
+                    title: const Text(
+                      'Delete Sale Only (Return to Stock)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    subtitle: const Text(
+                      'Keeps purchase entry; removes sale, profit & payments.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    onTap: () => Navigator.pop(ctx, 'full'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.red.shade200),
+                    ),
+                    tileColor: Colors.red.shade50,
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.red.shade100,
+                      child: Icon(Icons.delete_forever_rounded, color: Colors.red.shade700),
+                    ),
+                    title: Text(
+                      'Delete Full Entry (Purchase + Sale)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.red.shade800),
+                    ),
+                    subtitle: const Text(
+                      'Permanently removes both purchase and sale records.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
+      if (choice == null || !mounted) return;
+
+      if (choice == 'sale_only') {
+        UsedMobile? updatedMobile;
+        final pin = await SecurityPinPromptDialog.show(
+          context,
+          title: 'Delete Sale & Return to Stock',
+          message: 'Remove sale for ${_mobile.deviceDisplayName} (Sale Profit ₹${(_mobile.profit ?? 0).toStringAsFixed(2)}) and keep purchase record?\n\nEnter your 4-digit Security PIN to confirm.',
+          confirmLabel: 'Delete Sale Only',
+          isDanger: true,
+          onConfirmAction: (enteredPin) async {
+            final res = await _repo.deleteUsedMobileSale(
+              _mobile.id,
+              securityPin: enteredPin,
+            );
+            if (res.success && res.data != null) {
+              updatedMobile = res.data;
+            }
+            return res;
+          },
+        );
+
+        if (pin != null && updatedMobile != null && mounted) {
+          setState(() => _mobile = updatedMobile!);
+          AppFeedback.showSuccess(
+            context,
+            title: 'Sale Deleted',
+            message: '${_mobile.deviceDisplayName} returned to In Stock.',
+          );
+        }
+        return;
+      }
+    }
+
+    final soldNote = _mobile.isSold
+        ? '\n\nThis phone is marked SOLD — its sale, profit (₹${(_mobile.profit ?? 0).toStringAsFixed(2)}), and payment records will also be removed from reports.'
+        : '';
+
+    final pin = await SecurityPinPromptDialog.show(
+      context,
+      title: 'Delete Used Mobile',
+      message: 'Delete ${_mobile.deviceDisplayName} (#${_mobile.purchaseRefNumber})?$soldNote\n\nEnter your 4-digit Security PIN to confirm.',
+      confirmLabel: 'Delete Permanently',
+      isDanger: true,
+      onConfirmAction: (enteredPin) => _repo.deleteUsedMobile(
+        _mobile.id,
+        securityPin: enteredPin,
       ),
     );
 
-    if (confirm != true) return;
-
-    setState(() => _isLoading = true);
-    final res = await _repo.deleteUsedMobile(_mobile.id);
-    setState(() => _isLoading = false);
-
-    if (res.success) {
-      if (!mounted) return;
+    if (pin != null && mounted) {
       AppFeedback.showSuccess(
         context,
-        title: '🗑️ Device Deleted',
-        message: '${_mobile.deviceDisplayName} record removed successfully.',
+        title: 'Device Deleted',
+        message: '${_mobile.deviceDisplayName} removed and profit/reports updated.',
       );
       Navigator.pop(context, true);
-    } else {
-      if (!mounted) return;
-      AppFeedback.showError(
-        context,
-        title: '❌ Deletion Failed',
-        message: res.message.isNotEmpty ? res.message : 'Failed to delete record.',
-      );
     }
   }
 
@@ -137,6 +238,7 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         actions: [
+          const ProfitVisibilityToggle(),
           if (!_mobile.isSold)
             IconButton(
               icon: const Icon(Icons.edit_rounded, color: Colors.white),
@@ -153,12 +255,11 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
                 }
               },
             ),
-          if (!_mobile.isSold)
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
-              tooltip: 'Delete Entry',
-              onPressed: _deleteMobile,
-            ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+            tooltip: 'Delete Entry',
+            onPressed: _deleteMobile,
+          ),
         ],
       ),
       body: _isLoading
@@ -410,7 +511,8 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
     final roi = _mobile.profitPercentage;
 
     if (!_isOwner) {
-      if (!isSold) return const SizedBox.shrink();
+      final hasExpectedSell = !isSold && _mobile.expectedSellingPrice != null && _mobile.expectedSellingPrice! > 0;
+      if (!isSold && !hasExpectedSell) return const SizedBox.shrink();
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -428,15 +530,18 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Sale Information',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            Text(
+              isSold ? 'Sale Information' : 'Selling Price',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
             ),
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(child: _metricItem('Sold Price', _mobile.sellingPrice ?? 0.0, AppColors.textPrimary, isBold: true)),
-                if (_mobile.hasSaleTax)
+                if (isSold)
+                  Expanded(child: _metricItem('Sold Price', _mobile.sellingPrice ?? 0.0, AppColors.textPrimary, isBold: true))
+                else if (hasExpectedSell)
+                  Expanded(child: _metricItem('Expected Sell Price', _mobile.expectedSellingPrice!, Colors.green.shade700, isBold: true)),
+                if (isSold && _mobile.hasSaleTax)
                   Expanded(
                     child: _metricItem(
                       'Sale Tax (${_mobile.taxRate.toStringAsFixed(0)}%)',
@@ -528,11 +633,26 @@ class _UsedMobileDetailsScreenState extends State<UsedMobileDetailsScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: _metricItem('Purchase Cost', _mobile.purchasePrice, Colors.blueGrey)),
-              Expanded(child: _metricItem('Repair Expense', _mobile.repairCost, Colors.orange)),
-              Expanded(child: _metricItem('Total Invested', _mobile.totalCost, AppColors.primary, isBold: true)),
+              Expanded(child: _metricItem('Purchase Cost', _mobile.purchasePrice, Colors.blueGrey, isProfit: true)),
+              Expanded(child: _metricItem('Repair Expense', _mobile.repairCost, Colors.orange, isProfit: true)),
+              Expanded(child: _metricItem('Total Invested', _mobile.totalCost, AppColors.primary, isBold: true, isProfit: true)),
             ],
           ),
+          if (!isSold && _mobile.expectedSellingPrice != null && _mobile.expectedSellingPrice! > 0) ...[
+            const Divider(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _metricItem(
+                    'Expected Sell Price',
+                    _mobile.expectedSellingPrice!,
+                    Colors.green.shade700,
+                    isBold: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (isSold) ...[
             const Divider(height: 24),
             Row(

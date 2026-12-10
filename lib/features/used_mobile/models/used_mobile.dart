@@ -43,6 +43,7 @@ class UsedMobile {
 
   final DateTime purchaseDate;
   final double purchasePrice;
+  final double? expectedSellingPrice;
   final String paymentMode;
   final String? purchasePaymentNote;
   final String? purchaseNotes;
@@ -119,6 +120,7 @@ class UsedMobile {
     this.devicePhotos = const [],
     required this.purchaseDate,
     required this.purchasePrice,
+    this.expectedSellingPrice,
     this.paymentMode = 'Cash',
     this.purchasePaymentNote,
     this.purchaseNotes,
@@ -250,6 +252,9 @@ class UsedMobile {
           ? DateTime.tryParse(json['purchase_date'].toString()) ?? DateTime.now()
           : DateTime.now(),
       purchasePrice: _toDouble(json['purchase_price']),
+      expectedSellingPrice: json['expected_selling_price'] != null
+          ? _toDouble(json['expected_selling_price'])
+          : null,
       paymentMode: json['payment_mode']?.toString() ?? 'Cash',
       purchasePaymentNote: json['purchase_payment_note']?.toString(),
       purchaseNotes: json['purchase_notes']?.toString(),
@@ -335,6 +340,7 @@ class UsedMobile {
       'device_photos': devicePhotos,
       'purchase_date': purchaseDate.toIso8601String().split('T').first,
       'purchase_price': purchasePrice,
+      'expected_selling_price': expectedSellingPrice,
       'payment_mode': paymentMode,
       'purchase_payment_note': purchasePaymentNote,
       'purchase_notes': purchaseNotes,

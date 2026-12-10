@@ -12,6 +12,7 @@ import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/gst_input_card.dart';
+import '../../../core/widgets/payment_due_date_picker_field.dart';
 import '../../inventory/data/inventory_repository.dart';
 import '../../inventory/models/inventory_item.dart';
 import '../data/sale_repository.dart';
@@ -40,6 +41,9 @@ class _EditSaleScreenState extends State<EditSaleScreen> {
   late TextEditingController _discountController;
   late DateTime _saleDate;
   late TextEditingController _paidAmountController;
+  late TextEditingController _paymentNotesController;
+  String _paymentMethod = 'cash';
+  String? _paymentDueDate;
   late bool _syncPaidWithTotal;
 
   bool _gstEnabled = false;
@@ -67,6 +71,15 @@ class _EditSaleScreenState extends State<EditSaleScreen> {
           ? widget.sale.grandTotal.toStringAsFixed(2)
           : widget.sale.amountPaid.toStringAsFixed(2),
     );
+    _paymentMethod = widget.sale.payments.isNotEmpty
+        ? widget.sale.payments.last.paymentMethod
+        : 'cash';
+    _paymentNotesController = TextEditingController(
+      text: widget.sale.payments.isNotEmpty
+          ? (widget.sale.payments.last.notes ?? '')
+          : '',
+    );
+    _paymentDueDate = widget.sale.paymentDueDate;
 
     if (widget.sale.saleDate.isNotEmpty) {
       _saleDate = DateHelper.parseToLocal(widget.sale.saleDate) ?? DateTime.now();
@@ -87,6 +100,7 @@ class _EditSaleScreenState extends State<EditSaleScreen> {
     _notesController.dispose();
     _discountController.dispose();
     _paidAmountController.dispose();
+    _paymentNotesController.dispose();
     super.dispose();
   }
 
@@ -1022,6 +1036,9 @@ class _EditSaleScreenState extends State<EditSaleScreen> {
         notes: _notesController.text.trim(),
         items: _items,
         paidAmount: _effectivePaid,
+        paymentMethod: _paymentMethod,
+        paymentNotes: _paymentNotesController.text.trim(),
+        paymentDueDate: _amountDue > 0 ? (_paymentDueDate ?? '') : '',
       );
 
       if (!mounted) return;
@@ -1544,6 +1561,73 @@ class _EditSaleScreenState extends State<EditSaleScreen> {
                       ),
                     ],
                   ),
+                  if (_effectivePaid > 0 || !_syncPaidWithTotal) ...[
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Payment Method',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () async {
+                        final methodMap = {
+                          'Cash': 'cash',
+                          'UPI / PhonePe / GPay': 'upi',
+                          'Credit / Debit Card': 'card',
+                          'Bank Transfer': 'bank_transfer',
+                          'Other': 'other',
+                        };
+                        final currentLabel = methodMap.entries
+                            .firstWhere((e) => e.value == _paymentMethod, orElse: () => const MapEntry('Cash', 'cash'))
+                            .key;
+                        final selected = await AppSearchableBottomSheet.show(
+                          context,
+                          title: 'Select Payment Method',
+                          options: ['Cash', 'UPI / PhonePe / GPay', 'Credit / Debit Card', 'Bank Transfer', 'Other'],
+                          selectedValues: [currentLabel],
+                          searchHint: 'Search payment method...',
+                        );
+                        if (selected != null && selected is String && methodMap.containsKey(selected)) {
+                          setState(() => _paymentMethod = methodMap[selected]!);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          prefixIcon: const Icon(Icons.payments_rounded, color: AppColors.primary, size: 20),
+                          suffixIcon: const Icon(Icons.arrow_drop_down_rounded, size: 28, color: AppColors.primary),
+                        ),
+                        child: Text(
+                          _paymentMethod == 'upi'
+                              ? 'UPI / PhonePe / GPay'
+                              : _paymentMethod == 'card'
+                                  ? 'Credit / Debit Card'
+                                  : _paymentMethod == 'bank_transfer'
+                                      ? 'Bank Transfer'
+                                      : _paymentMethod == 'other'
+                                          ? 'Other'
+                                          : 'Cash',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      label: 'Payment Note (Optional)',
+                      hint: 'e.g., UPI ref, GPay/PhonePe note, bank details',
+                      controller: _paymentNotesController,
+                      prefixIcon: Icons.note_alt_outlined,
+                    ),
+                  ],
+                  if (_amountDue > 0) ...[
+                    const SizedBox(height: 12),
+                    PaymentDueDatePickerField(
+                      selectedDate: _paymentDueDate,
+                      onChanged: (val) => setState(() => _paymentDueDate = val),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -10,6 +10,7 @@ import '../../../../core/utils/whatsapp_helper.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/barcode_scanner_screen.dart';
 import '../../../../core/widgets/whatsapp_icon.dart';
+import '../../settings/presentation/widgets/security_pin_dialogs.dart';
 import '../../subscription/utils/subscription_guard.dart';
 import '../data/used_mobile_repository.dart';
 import '../models/used_mobile.dart';
@@ -579,6 +580,7 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         actions: [
+          const ProfitVisibilityToggle(),
           IconButton(
             icon: const Icon(Icons.file_download_outlined, color: Colors.white),
             tooltip: 'Export Excel & Reports',
@@ -921,9 +923,16 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                     const SizedBox(width: 6),
                     const Text('•', style: TextStyle(color: Colors.grey)),
                     const SizedBox(width: 6),
-                    Text(
-                      '₹${_stats.inStockInvestment.toStringAsFixed(0)} Value',
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textSecondary),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: ProfitVisibilityService().isHiddenNotifier,
+                      builder: (context, isHidden, _) {
+                        return Text(
+                          isHidden
+                              ? '₹•••• Value'
+                              : '₹${_stats.inStockInvestment.toStringAsFixed(0)} Value',
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textSecondary),
+                        );
+                      },
                     ),
                     if (_stats.soldCount > 0) ...[
                       const SizedBox(width: 6),
@@ -1017,15 +1026,20 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _buildMetricCard(
-                    title: 'In Stock Devices',
-                    value: '${_stats.inStockCount} Units',
-                    subtitle: _isOwner
-                        ? 'Invested: ₹${_stats.inStockInvestment.toStringAsFixed(0)}'
-                        : 'Active Inventory',
-                    icon: Icons.inventory_2_rounded,
-                    color: AppColors.primary,
-                    isDark: isDark,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: ProfitVisibilityService().isHiddenNotifier,
+                    builder: (context, isHidden, _) {
+                      return _buildMetricCard(
+                        title: 'In Stock Devices',
+                        value: '${_stats.inStockCount} Units',
+                        subtitle: _isOwner
+                            ? (isHidden ? 'Invested: ₹••••' : 'Invested: ₹${_stats.inStockInvestment.toStringAsFixed(0)}')
+                            : 'Active Inventory',
+                        icon: Icons.inventory_2_rounded,
+                        color: AppColors.primary,
+                        isDark: isDark,
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1950,11 +1964,23 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!isSold) ...[
-                    // In-Stock: Cost / Value Price
-                    Text(
-                      '₹${mobile.totalCost.toStringAsFixed(0)}',
-                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppColors.primary),
+                    // In-Stock: Cost / Value Price (masked when hidden) + Expected Selling Price
+                    ValueListenableBuilder<bool>(
+                      valueListenable: ProfitVisibilityService().isHiddenNotifier,
+                      builder: (context, isHidden, _) {
+                        return Text(
+                          isHidden ? '₹••••' : '₹${mobile.totalCost.toStringAsFixed(0)}',
+                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppColors.primary),
+                        );
+                      },
                     ),
+                    if (mobile.expectedSellingPrice != null && mobile.expectedSellingPrice! > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Sell: ₹${mobile.expectedSellingPrice!.toStringAsFixed(0)}',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.green.shade700),
+                      ),
+                    ],
                     const SizedBox(height: 5),
                     // Quick Sell Button
                     ElevatedButton.icon(
@@ -2049,6 +2075,8 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                         ).then((res) {
                           if (res == true) fetchMobiles();
                         });
+                      } else if (val == 'delete') {
+                        _deleteMobileWithPin(mobile);
                       }
                     },
                     itemBuilder: (ctx) => [
@@ -2104,6 +2132,16 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
                             ],
                           ),
                         ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red.shade700),
+                            const SizedBox(width: 8),
+                            Text('Delete', style: TextStyle(fontSize: 12, color: Colors.red.shade700, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -2113,6 +2151,147 @@ class UsedMobileListScreenState extends State<UsedMobileListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _deleteMobileWithPin(UsedMobile mobile) async {
+    if (mobile.isSold) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurface : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Delete Options',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${mobile.deviceDisplayName} is marked SOLD. Choose what you want to remove:',
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                  ListTile(
+                    onTap: () => Navigator.pop(ctx, 'sale_only'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.orange.shade200),
+                    ),
+                    tileColor: Colors.orange.shade50,
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.orange.shade100,
+                      child: Icon(Icons.undo_rounded, color: Colors.orange.shade800),
+                    ),
+                    title: const Text(
+                      'Delete Sale Only (Return to Stock)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    subtitle: const Text(
+                      'Keeps purchase entry; removes sale, profit & payments.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    onTap: () => Navigator.pop(ctx, 'full'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.red.shade200),
+                    ),
+                    tileColor: Colors.red.shade50,
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.red.shade100,
+                      child: Icon(Icons.delete_forever_rounded, color: Colors.red.shade700),
+                    ),
+                    title: Text(
+                      'Delete Full Entry (Purchase + Sale)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.red.shade800),
+                    ),
+                    subtitle: const Text(
+                      'Permanently removes both purchase and sale records.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
+      if (choice == null || !mounted) return;
+
+      if (choice == 'sale_only') {
+        final pin = await SecurityPinPromptDialog.show(
+          context,
+          title: 'Delete Sale & Return to Stock',
+          message: 'Remove sale for ${mobile.deviceDisplayName} (Sale Profit ₹${(mobile.profit ?? 0).toStringAsFixed(2)}) and keep purchase record?\n\nEnter your 4-digit Security PIN to confirm.',
+          confirmLabel: 'Delete Sale Only',
+          isDanger: true,
+          onConfirmAction: (enteredPin) => _repo.deleteUsedMobileSale(
+            mobile.id,
+            securityPin: enteredPin,
+          ),
+        );
+
+        if (pin != null && mounted) {
+          AppFeedback.showSuccess(
+            context,
+            title: 'Sale Deleted',
+            message: '${mobile.deviceDisplayName} returned to In Stock.',
+          );
+          fetchMobiles();
+        }
+        return;
+      }
+    }
+
+    final soldNote = mobile.isSold
+        ? '\n\nThis phone is marked SOLD — its sale, profit (₹${(mobile.profit ?? 0).toStringAsFixed(2)}), and payment records will also be removed from reports.'
+        : '';
+
+    final pin = await SecurityPinPromptDialog.show(
+      context,
+      title: 'Delete Used Mobile',
+      message: 'Delete ${mobile.deviceDisplayName} (#${mobile.purchaseRefNumber})?$soldNote\n\nEnter your 4-digit Security PIN to confirm.',
+      confirmLabel: 'Delete Permanently',
+      isDanger: true,
+      onConfirmAction: (enteredPin) => _repo.deleteUsedMobile(
+        mobile.id,
+        securityPin: enteredPin,
+      ),
+    );
+
+    if (pin != null && mounted) {
+      AppFeedback.showSuccess(
+        context,
+        title: 'Device Deleted',
+        message: '${mobile.deviceDisplayName} removed and profit/reports updated.',
+      );
+      fetchMobiles();
+    }
   }
 }
 

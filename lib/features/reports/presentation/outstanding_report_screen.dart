@@ -1305,92 +1305,28 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
     final isPositive = net >= 0;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
+        color: isPositive ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isPositive ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+        ),
       ),
-      child: Column(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.arrow_downward_rounded, size: 13, color: Color(0xFF10B981)),
-                        SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            'To Collect',
-                            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '₹ ${_summary!.totalCustomerDues.toStringAsFixed(0)}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(width: 1, height: 30, color: Colors.grey.shade300),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.arrow_upward_rounded, size: 13, color: Color(0xFFDC2626)),
-                        SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            'To Pay',
-                            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '₹ ${_summary!.totalVendorDues.toStringAsFixed(0)}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(width: 1, height: 30, color: Colors.grey.shade300),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Net Position', style: TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(
-                      '₹ ${net.abs().toStringAsFixed(0)} ${isPositive ? 'Surplus' : 'Payable'}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: isPositive ? Colors.teal.shade700 : Colors.red.shade700,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const Text(
+            'Net Position (Collect - Pay)',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ),
+          Text(
+            '₹ ${net.abs().toStringAsFixed(0)} ${isPositive ? 'Receivable' : 'Payable'}',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: isPositive ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+            ),
           ),
         ],
       ),
@@ -1401,9 +1337,6 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
     final isCustomer = item.partyType == 'customer';
 
     Color flowColor = isCustomer ? const Color(0xFF10B981) : const Color(0xFFDC2626);
-    Color flowBg = isCustomer ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2);
-    String flowTitle = isCustomer ? 'RECEIVABLE FROM CUSTOMER' : 'PAYABLE TO VENDOR';
-    IconData flowIcon = isCustomer ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded;
 
     Color badgeColor;
     Color badgeBg;
@@ -1428,31 +1361,11 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Flow Header Indicator
+          // Top row: Category + Ref Number on left, Date on right
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: flowBg,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: flowColor.withOpacity(0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(flowIcon, size: 12, color: flowColor),
-                    const SizedBox(width: 4),
-                    Text(
-                      flowTitle,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: flowColor),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(6),
@@ -1469,31 +1382,29 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Ref Number & Date
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                item.refNumber,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.refNumber,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 DateHelper.formatDate(item.date),
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Party info (Customer or Vendor)
+          // Full-width Party info (Customer or Vendor) so full name is always visible
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               CircleAvatar(
-                radius: 17,
+                radius: 18,
                 backgroundColor: flowColor.withOpacity(0.12),
                 child: Text(
                   item.partyName.isNotEmpty ? item.partyName[0].toUpperCase() : '?',
@@ -1505,99 +1416,23 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          isCustomer ? 'Customer: ' : 'Vendor: ',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w500),
-                        ),
-                        Expanded(
-                          child: Text(
-                            item.partyName,
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      item.partyName,
+                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     if (item.partyPhone.isNotEmpty)
-                      Text(
-                        item.partyPhone,
-                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          item.partyPhone,
+                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                        ),
                       ),
                   ],
                 ),
               ),
-              // Quick Actions: Statement PDF, WhatsApp and Call
-              if (item.partyPhone.isNotEmpty || isCustomer) ...[
-                if (isCustomer) ...[
-                  InkWell(
-                    onTap: () => _downloadItemCustomerPdf(item),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDC2626).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFDC2626).withOpacity(0.2)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.picture_as_pdf_rounded, size: 14, color: Color(0xFFDC2626)),
-                          SizedBox(width: 3),
-                          Text('PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (item.partyPhone.isNotEmpty) ...[
-                  InkWell(
-                    onTap: () {
-                      if (isCustomer) {
-                        _showCustomerShareOptions(item);
-                      } else {
-                        _openWhatsApp(item);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF25D366).withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF25D366).withOpacity(0.3)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF25D366)),
-                          const SizedBox(width: 4),
-                          Text(
-                            isCustomer ? 'Share' : 'Notify',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  InkWell(
-                    onTap: () => _makePhoneCall(item.partyPhone),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.phone_rounded, size: 16, color: AppColors.primary),
-                    ),
-                  ),
-                ],
-              ],
             ],
           ),
 
@@ -1708,6 +1543,72 @@ class _OutstandingReportScreenState extends State<OutstandingReportScreen> {
               ),
             ],
           ),
+
+          // Quick Actions Bar at bottom so customer name is never squeezed
+          if (item.partyPhone.isNotEmpty || isCustomer) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (isCustomer)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _downloadItemCustomerPdf(item),
+                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFDC2626)),
+                      label: const Text(
+                        'PDF',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        side: BorderSide(color: const Color(0xFFDC2626).withOpacity(0.3)),
+                        backgroundColor: const Color(0xFFDC2626).withOpacity(0.05),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                if (isCustomer && item.partyPhone.isNotEmpty) const SizedBox(width: 8),
+                if (item.partyPhone.isNotEmpty) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        if (isCustomer) {
+                          _showCustomerShareOptions(item);
+                        } else {
+                          _openWhatsApp(item);
+                        }
+                      },
+                      icon: const Icon(Icons.chat_rounded, size: 15, color: Color(0xFF25D366)),
+                      label: Text(
+                        isCustomer ? 'Share' : 'Notify',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        side: BorderSide(color: const Color(0xFF25D366).withOpacity(0.35)),
+                        backgroundColor: const Color(0xFF25D366).withOpacity(0.08),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _makePhoneCall(item.partyPhone),
+                    icon: const Icon(Icons.phone_rounded, size: 15, color: AppColors.primary),
+                    label: const Text(
+                      'Call',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      side: BorderSide(color: AppColors.primary.withOpacity(0.3)),
+                      backgroundColor: AppColors.primary.withOpacity(0.06),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );
