@@ -39,6 +39,7 @@ class SaleResource extends JsonResource
             'expected_net_profit' => $isOwner ? round((float) $this->expected_net_profit, 2) : 0.0,
             'profit_margin_percent' => $isOwner ? (float) $this->profit_margin_percent : 0.0,
             'payment_status' => $this->payment_status,
+            'payment_due_date' => $this->payment_due_date?->format('Y-m-d'),
             'notes' => $this->notes,
             'created_by' => $this->created_by,
             'creator_name' => $this->creator?->name,

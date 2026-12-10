@@ -67,6 +67,7 @@ class StoreSaleRequest extends FormRequest
             'payment_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', 'string', 'in:cash,upi,card,bank_transfer,other'],
             'payment_notes' => ['nullable', 'string', 'max:500'],
+            'payment_due_date' => ['nullable', 'date'],
 
             'create_warranty' => ['nullable', 'boolean'],
             'has_warranty' => ['nullable', 'boolean'],

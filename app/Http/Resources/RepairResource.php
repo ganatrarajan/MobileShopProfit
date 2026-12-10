@@ -46,6 +46,7 @@ class RepairResource extends JsonResource
             'labour_cost' => (float) $this->labour_cost,
             'amount_paid' => (float) $this->amount_paid,
             'amount_due' => (float) $this->amount_due,
+            'payment_due_date' => $this->payment_due_date?->format('Y-m-d'),
             'repair_status' => $this->repair_status,
             'customer_notes' => $this->customer_notes,
             'internal_notes' => $this->internal_notes,

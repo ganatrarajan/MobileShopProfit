@@ -240,6 +240,7 @@ class RepairController extends Controller
                     'labour_cost' => (float) ($validated['labour_cost'] ?? 0),
                     'amount_paid' => 0,
                     'amount_due' => $costToUse,
+                    'payment_due_date' => $validated['payment_due_date'] ?? null,
                     'repair_status' => 'received',
                     'customer_notes' => $validated['customer_notes'] ?? null,
                     'internal_notes' => $validated['internal_notes'] ?? null,
@@ -421,7 +422,74 @@ class RepairController extends Controller
             }
         }
 
+        $hasPaymentAmount = array_key_exists('payment_amount', $validated) && $validated['payment_amount'] !== null;
+        $targetPaid = $hasPaymentAmount ? (float) $validated['payment_amount'] : null;
+        $paymentMethod = $validated['payment_method'] ?? null;
+        $hasPaymentNotes = array_key_exists('payment_notes', $validated);
+        $paymentNotes = $hasPaymentNotes ? (trim((string) ($validated['payment_notes'] ?? '')) ?: null) : null;
+        unset($validated['payment_amount'], $validated['payment_method'], $validated['payment_notes']);
+
         $repair->update($validated);
+
+        if ($hasPaymentAmount && abs($targetPaid - (float) $repair->amount_paid) > 0.001) {
+            $existingPayments = $repair->payments()->get();
+            if ($existingPayments->count() === 1) {
+                $firstPayment = $existingPayments->first();
+                if ($targetPaid <= 0) {
+                    $firstPayment->delete();
+                } else {
+                    $pmtUpdate = ['amount' => $targetPaid];
+                    if ($paymentMethod) $pmtUpdate['payment_method'] = $paymentMethod;
+                    if ($hasPaymentNotes) $pmtUpdate['notes'] = $paymentNotes;
+                    $firstPayment->update($pmtUpdate);
+                }
+            } elseif ($existingPayments->count() > 1) {
+                if ($targetPaid <= 0) {
+                    $repair->payments()->delete();
+                } else {
+                    $remaining = $targetPaid;
+                    foreach ($existingPayments as $pmt) {
+                        if ($remaining <= 0) {
+                            $pmt->delete();
+                        } else {
+                            $alloc = min((float) $pmt->amount, $remaining);
+                            $pmt->update(['amount' => $alloc]);
+                            $remaining -= $alloc;
+                        }
+                    }
+                    if ($remaining > 0) {
+                        $repair->payments()->create([
+                            'shop_id' => $user->shop_id,
+                            'amount' => $remaining,
+                            'payment_method' => $paymentMethod ?? 'cash',
+                            'payment_date' => now(),
+                            'notes' => $paymentNotes,
+                            'created_by' => $user->id,
+                        ]);
+                    }
+                }
+            } elseif ($targetPaid > 0) {
+                $repair->payments()->create([
+                    'shop_id' => $user->shop_id,
+                    'amount' => $targetPaid,
+                    'payment_method' => $paymentMethod ?? 'cash',
+                    'payment_date' => now(),
+                    'notes' => $paymentNotes,
+                    'created_by' => $user->id,
+                ]);
+            }
+        } elseif (($paymentMethod !== null || $hasPaymentNotes) && (float) $repair->amount_paid > 0) {
+            $latestPayment = $repair->payments()->latest('id')->first();
+            if ($latestPayment) {
+                $pmtUpdate = [];
+                if ($paymentMethod !== null) $pmtUpdate['payment_method'] = $paymentMethod;
+                if ($hasPaymentNotes) $pmtUpdate['notes'] = $paymentNotes;
+                if (!empty($pmtUpdate)) {
+                    $latestPayment->update($pmtUpdate);
+                }
+            }
+        }
+
         $repair->recalculatePaymentStatus();
 
         return response()->json([
@@ -611,5 +679,39 @@ class RepairController extends Controller
     private function processDevicePhoto(Request $request, ?string $devicePhoto): ?string
     {
         return $this->processPhoto($request, $devicePhoto, 'device_photo', 'repair');
+    }
+
+    /**
+     * Update or reschedule the remaining payment due date for a repair.
+     */
+    public function updatePaymentDueDate(Request $request, mixed $repair): JsonResponse
+    {
+        $user = $request->user();
+        $id = $this->resolveRepairId($repair);
+        $repairRecord = Repair::forShop($user->shop_id)->find($id);
+
+        if (!$repairRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Repair job card not found or unauthorized.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'payment_due_date' => ['nullable', 'date'],
+        ]);
+
+        $repairRecord->payment_due_date = $repairRecord->amount_due > 0
+            ? ($validated['payment_due_date'] ?: null)
+            : null;
+        $repairRecord->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $repairRecord->payment_due_date
+                ? 'Payment due date updated successfully.'
+                : 'Payment due date cleared.',
+            'data' => new RepairResource($repairRecord->fresh(['customer', 'device', 'technician', 'parts', 'payments.creator', 'creator', 'warranty'])),
+        ]);
     }
 }

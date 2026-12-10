@@ -82,6 +82,11 @@ class SalePaymentController extends Controller
                 ]);
 
                 $sale->recalculatePaymentStatus();
+
+                if ($sale->fresh()->amount_due > 0 && array_key_exists('payment_due_date', $validated)) {
+                    $sale->payment_due_date = $validated['payment_due_date'] ?: null;
+                    $sale->save();
+                }
             });
 
             $freshSale = $sale->fresh(['customer', 'device', 'items', 'payments.creator', 'creator']);
@@ -97,5 +102,44 @@ class SalePaymentController extends Controller
                 'message' => 'Failed to record payment: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Update notes on an existing sale payment.
+     */
+    public function updateNote(Request $request, int $saleId, int $paymentId): JsonResponse
+    {
+        $user = $request->user();
+        $sale = Sale::forShop($user->shop_id)->find($saleId);
+
+        if (!$sale) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sale invoice not found or unauthorized.',
+            ], 404);
+        }
+
+        $payment = SalePayment::where('sale_id', $sale->id)->where('id', $paymentId)->first();
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment record not found.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $payment->notes = isset($validated['notes']) && trim($validated['notes']) !== '' ? trim($validated['notes']) : null;
+        $payment->save();
+
+        $freshSale = $sale->fresh(['customer', 'device', 'items', 'payments.creator', 'creator']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment note updated successfully.',
+            'data' => new SaleResource($freshSale),
+        ]);
     }
 }

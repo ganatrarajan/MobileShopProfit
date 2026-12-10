@@ -127,6 +127,7 @@ class CashRegisterController extends Controller
         // 3. Used Mobile Sale Payments (IN)
         $usedSalePayments = UsedMobilePayment::where('shop_id', $shopId)
             ->whereDate('payment_date', $date)
+            ->whereHas('usedMobile')
             ->with('usedMobile')
             ->get();
         foreach ($usedSalePayments as $up) {

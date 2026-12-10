@@ -8,6 +8,7 @@ use App\Models\UsedMobilePayment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 class UsedMobileController extends Controller
@@ -289,7 +290,9 @@ class UsedMobileController extends Controller
 
             'purchase_date' => 'required|date',
             'purchase_price' => 'required|numeric|min:0',
+            'expected_selling_price' => 'nullable|numeric|min:0',
             'payment_mode' => 'nullable|string|max:30',
+            'purchase_payment_note' => 'nullable|string|max:500',
             'purchase_notes' => 'nullable|string|max:1000',
             'repair_cost' => 'nullable|numeric|min:0',
             'repair_details' => 'nullable|string|max:500',
@@ -386,7 +389,9 @@ class UsedMobileController extends Controller
 
             'purchase_date' => $validated['purchase_date'],
             'purchase_price' => $purchasePrice,
+            'expected_selling_price' => $validated['expected_selling_price'] ?? null,
             'payment_mode' => $validated['payment_mode'] ?? 'cash',
+            'purchase_payment_note' => $validated['purchase_payment_note'] ?? null,
             'purchase_notes' => $validated['purchase_notes'] ?? null,
 
             'repair_cost' => $repairCost,
@@ -469,7 +474,9 @@ class UsedMobileController extends Controller
 
             'purchase_date' => 'sometimes|required|date',
             'purchase_price' => 'sometimes|required|numeric|min:0',
+            'expected_selling_price' => 'nullable|numeric|min:0',
             'payment_mode' => 'nullable|string|max:30',
+            'purchase_payment_note' => 'nullable|string|max:500',
             'purchase_notes' => 'nullable|string|max:1000',
 
             'repair_cost' => 'nullable|numeric|min:0',
@@ -485,6 +492,7 @@ class UsedMobileController extends Controller
             'warranty_days' => 'nullable|integer|min:0',
             'warranty_terms' => 'nullable|string|max:500',
             'sale_notes' => 'nullable|string|max:1000',
+            'payment_notes' => 'nullable|string|max:500',
             'status' => 'nullable|string|in:in_stock,sold,returned,scrapped',
             'purchase_tax_rate' => 'nullable|numeric|min:0|max:100',
             'purchase_tax_type' => 'nullable|string|in:inclusive,exclusive',
@@ -650,6 +658,7 @@ class UsedMobileController extends Controller
             'warranty_days' => 'nullable|integer|min:0',
             'warranty_terms' => 'nullable|string|max:500',
             'sale_notes' => 'nullable|string|max:1000',
+            'payment_notes' => 'nullable|string|max:500',
             'tax_rate' => 'nullable|numeric|min:0|max:100',
             'tax_type' => 'nullable|string|in:inclusive,exclusive',
             'tax_amount' => 'nullable|numeric|min:0',
@@ -723,7 +732,7 @@ class UsedMobileController extends Controller
                 'amount' => $amountPaid,
                 'payment_method' => $validated['sale_payment_mode'] ?? 'cash',
                 'payment_date' => $validated['sale_date'] ?? now(),
-                'notes' => 'Payment received upon sale',
+                'notes' => !empty($validated['payment_notes']) ? trim($validated['payment_notes']) : 'Payment received upon sale',
                 'created_by' => $user->id,
             ]);
         }
@@ -787,17 +796,211 @@ class UsedMobileController extends Controller
     }
 
     /**
-     * Delete (soft-delete) an entry.
+     * Update notes on an existing used mobile payment.
+     */
+    public function updatePaymentNote(Request $request, $id, $paymentId): JsonResponse
+    {
+        $user = $request->user();
+        $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
+
+        $payment = UsedMobilePayment::where('used_mobile_id', $usedMobile->id)
+            ->where('id', $paymentId)
+            ->first();
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment record not found.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $payment->notes = isset($validated['notes']) && trim($validated['notes']) !== ''
+            ? trim($validated['notes'])
+            : null;
+        $payment->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment note updated successfully.',
+            'data' => $usedMobile->fresh()->load(['creator', 'seller', 'payments.creator']),
+        ]);
+    }
+
+    /**
+     * Add or update testing warranty for a sold used mobile.
+     */
+    public function addWarranty(Request $request, $id): JsonResponse
+    {
+        $user = $request->user();
+        $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
+
+        if ($usedMobile->status !== 'sold') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Warranty can only be updated after the device is sold.',
+            ], 422);
+        }
+
+        $pinUser = $user->role === 'staff' ? ($user->shop?->user ?? $user) : $user;
+        if (empty($pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No security PIN has been set yet. Please set up your 4-digit Security PIN first.',
+                'requires_pin_setup' => true,
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'warranty_days' => 'required|integer|min:0|max:3650',
+            'warranty_terms' => 'nullable|string|max:500',
+            'security_pin' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['security_pin'], $pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Security PIN. Please try again.',
+            ], 422);
+        }
+
+        $warrantyDays = (int) $validated['warranty_days'];
+        $baseDate = $usedMobile->sale_date ? Carbon::parse($usedMobile->sale_date) : now();
+
+        $usedMobile->warranty_days = $warrantyDays;
+        $usedMobile->warranty_expiry_date = $warrantyDays > 0
+            ? $baseDate->copy()->addDays($warrantyDays)->toDateString()
+            : null;
+        if ($warrantyDays === 0) {
+            $usedMobile->warranty_terms = null;
+        } elseif (array_key_exists('warranty_terms', $validated)) {
+            $terms = trim((string) ($validated['warranty_terms'] ?? ''));
+            $usedMobile->warranty_terms = $terms !== '' ? $terms : null;
+        }
+        $usedMobile->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $warrantyDays > 0
+                ? "{$warrantyDays}-day testing warranty saved successfully."
+                : "Warranty updated to No Warranty.",
+            'data' => $usedMobile->fresh()->load(['creator', 'seller', 'shop', 'payments.creator']),
+        ]);
+    }
+
+    /**
+     * Delete only the sale part of a sold used mobile and return it to stock (Security PIN required).
+     */
+    public function deleteSale(Request $request, $id): JsonResponse
+    {
+        $user = $request->user();
+
+        $pinUser = $user->role === 'staff' ? ($user->shop?->user ?? $user) : $user;
+        if (empty($pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No security PIN has been set yet. Please set up your 4-digit Security PIN first.',
+                'requires_pin_setup' => true,
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'security_pin' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['security_pin'], $pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Security PIN. Please try again.',
+            ], 422);
+        }
+
+        $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
+
+        if ($usedMobile->status !== 'sold') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This device is not marked as sold.',
+            ], 422);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($usedMobile) {
+            $usedMobile->payments()->delete();
+            $usedMobile->update([
+                'status' => 'in_stock',
+                'sale_invoice_number' => null,
+                'sale_date' => null,
+                'buyer_name' => null,
+                'buyer_phone' => null,
+                'buyer_address' => null,
+                'selling_price' => null,
+                'amount_paid' => 0,
+                'amount_due' => 0,
+                'payment_status' => 'paid',
+                'sale_payment_mode' => null,
+                'warranty_days' => 0,
+                'warranty_expiry_date' => null,
+                'warranty_terms' => null,
+                'sale_notes' => null,
+                'profit' => null,
+                'sold_by' => null,
+                'tax_rate' => 0,
+                'tax_type' => 'exclusive',
+                'tax_amount' => 0,
+                'cgst_amount' => 0,
+                'sgst_amount' => 0,
+                'igst_amount' => 0,
+                'is_inter_state' => false,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sale entry deleted and device returned to In Stock.',
+            'data' => $usedMobile->fresh()->load(['creator', 'seller', 'shop', 'payments.creator']),
+        ]);
+    }
+
+    /**
+     * Delete (soft-delete) an entry and remove its payment records so profit & cash totals stay accurate.
      */
     public function destroy(Request $request, $id): JsonResponse
     {
         $user = $request->user();
+
+        $pinUser = $user->role === 'staff' ? ($user->shop?->user ?? $user) : $user;
+        if (empty($pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No security PIN has been set yet. Please set up your 4-digit Security PIN first.',
+                'requires_pin_setup' => true,
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'security_pin' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['security_pin'], $pinUser->security_pin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Security PIN. Please try again.',
+            ], 422);
+        }
+
         $usedMobile = UsedMobile::forShop($user->shop_id)->findOrFail($id);
-        $usedMobile->delete();
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($usedMobile) {
+            $usedMobile->payments()->delete();
+            $usedMobile->delete();
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Used mobile record removed successfully.',
+            'message' => 'Used mobile record and its financial entries removed successfully.',
         ]);
     }
 }
